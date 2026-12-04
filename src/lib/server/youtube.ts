@@ -6,7 +6,7 @@
  */
 import type { ChannelInfo, CommentItem, VideoCard, VideoDetails, VideoPage } from "@/lib/shared/youtube";
 import { formatDuration, VIDEO_TOPICS } from "@/lib/shared/youtube";
-import { durationSeconds, parseSongTitle, type Song } from "@/lib/shared/music";
+import { artistsIn, durationSeconds, NOT_A_SONG, parseSongTitle, type Song } from "@/lib/shared/music";
 import { sharedGet, sharedPut } from "./sharedCache";
 
 export const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
@@ -268,12 +268,18 @@ function toSong(v: RawVideo): Song {
   };
 }
 
-/** Songs only: skip live streams and anything over 15 minutes unless `long` is allowed. */
+/**
+ * Songs only: no live streams, shorts (under a minute) or compilations, and
+ * nothing over 15 minutes unless `long` is allowed (study mixes).
+ */
 const songsOf = (list: RawVideo[], long = false) =>
   list
-    .filter((v) => v.snippet?.liveBroadcastContent !== "live")
+    .filter((v) => v.snippet?.liveBroadcastContent !== "live" && !NOT_A_SONG.test(v.snippet?.title ?? ""))
     .map(toSong)
-    .filter((s) => long || (durationSeconds(s.duration) ?? 0) <= 15 * 60);
+    .filter((s) => {
+      const secs = durationSeconds(s.duration) ?? 0;
+      return secs >= 60 && (long || secs <= 15 * 60);
+    });
 
 /** The YouTube music chart (1 quota unit). */
 export async function musicTop(pageToken?: string): Promise<VideoPage<Song>> {
@@ -304,12 +310,40 @@ export async function artistSongs(channelId: string): Promise<Song[]> {
   return cached(`music-artist:${channelId}`, 6 * 3600, async () => songsOf(await channelUploads(channelId, 40)));
 }
 
-/** "Because you listened to ...": songs by similar artists (one search per artist a day, shared by everyone). */
-export async function similarSongs(artist: string): Promise<Song[]> {
+/**
+ * "Because you listened to ...": songs by artists this artist works with.
+ * We read the artist's own songs (their channel, 2 units, or a search) for the
+ * names they feature with, then search those artists (100 units). Cached for a
+ * day and shared by everyone, so each artist costs this once a day at most.
+ */
+export async function similarSongs(artist: string, channelId?: string): Promise<Song[]> {
   const name = artist.trim().slice(0, 80);
-  return cached(`music-like:${name.toLowerCase()}`, 24 * 3600, async () => {
-    const { ids } = await searchIds({ q: `songs like ${name}`, videoCategoryId: MUSIC_CATEGORY, maxResults: "30" });
-    const lower = name.toLowerCase();
-    return songsOf(await videosById(ids)).filter((s) => !s.artist.toLowerCase().includes(lower));
+  const lower = name.toLowerCase();
+  return cached(`music-like2:${lower}`, 24 * 3600, async () => {
+    let own = channelId ? await artistSongs(channelId).catch(() => []) : [];
+    if (own.length < 5) own = [...own, ...(await musicSearch(name)).items];
+    const count = new Map<string, { name: string; n: number }>();
+    for (const s of own) {
+      for (const a of artistsIn(s)) {
+        const key = a.toLowerCase();
+        if (key.includes(lower) || lower.includes(key)) continue;
+        const hit = count.get(key) ?? { name: a, n: 0 };
+        hit.n++;
+        count.set(key, hit);
+      }
+    }
+    const peers = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 6).map((p) => p.name);
+    if (!peers.length) return [];
+    const q = `${peers.map((p) => `"${p.replace(/"/g, "")}"`).join("|")} -"${name.replace(/"/g, "")}"`;
+    const { ids } = await searchIds({ q: q.slice(0, 200), videoCategoryId: MUSIC_CATEGORY, maxResults: "30" });
+    // At most three songs per artist, and none by the artist you listened to.
+    const per = new Map<string, number>();
+    return songsOf(await videosById(ids)).filter((s) => {
+      const a = s.artist.toLowerCase();
+      if (a.includes(lower)) return false;
+      const n = per.get(a) ?? 0;
+      per.set(a, n + 1);
+      return n < 3;
+    });
   });
 }

@@ -118,7 +118,7 @@ test("video list helpers", () => {
   assert.equal(timeAgo("2024-11-01T12:00:00Z", now), "2 years ago");
 });
 
-import { cleanArtist, durationSeconds, parseSongTitle } from "../src/lib/shared/music";
+import { artistsIn, cleanArtist, durationSeconds, NOT_A_SONG, parseSongTitle } from "../src/lib/shared/music";
 
 test("song titles and artists", () => {
   assert.equal(cleanArtist("TaylorSwiftVEVO"), "Taylor Swift");
@@ -129,6 +129,18 @@ test("song titles and artists", () => {
   assert.deepEqual(parseSongTitle("Drake - God's Plan (feat. X) [Lyrics] | Rap", "Lyrics Hub"), { artist: "Drake", song: "God's Plan (feat. X)" });
   assert.deepEqual(parseSongTitle("Flowers", "Miley Cyrus - Topic"), { artist: "Miley Cyrus", song: "Flowers" });
   assert.deepEqual(parseSongTitle('"Anti-Hero" Official Music Video', "TaylorSwiftVEVO").artist, "Taylor Swift");
+  // Real titles from the music chart
+  assert.deepEqual(parseSongTitle("Anuel AA ft Cosculluela, Chris Jedi | LOS DIABLOS ( Visualizer ) | R.H.L.M 2", "Anuel AA"), { artist: "Anuel AA, Cosculluela, Chris Jedi", song: "LOS DIABLOS" });
+  assert.deepEqual(parseSongTitle("Anuel AA ft Ovy On The Drums - NEBLINA ( Visualizer ) | R.H.L.M 2", "Anuel AA"), { artist: "Anuel AA, Ovy On The Drums", song: "NEBLINA" });
+  assert.deepEqual(parseSongTitle("Anuel AA | SE TOCO (Video Oficial)", "Anuel AA"), { artist: "Anuel AA", song: "SE TOCO" });
+  assert.deepEqual(parseSongTitle("YFN Lucci - part III. [Official Music Video]", "YFN Lucci"), { artist: "YFN Lucci", song: "part III." });
+  assert.deepEqual(parseSongTitle("Love is Blind (Feat. Jung Kook of BTS)", "CODE KUNST - Topic"), { artist: "CODE KUNST", song: "Love is Blind (Feat. Jung Kook of BTS)" });
+  assert.deepEqual(artistsIn({ artist: "Bad Bunny, Jhay Cortez & Tainy", title: "DÁKITI (feat. Mora)" }), ["Bad Bunny", "Jhay Cortez", "Tainy", "Mora"]);
+  assert.deepEqual(artistsIn({ artist: "Daddy Yankee x Bad Bunny", title: "X" }), ["Daddy Yankee", "Bad Bunny"]);
+  assert.ok(NOT_A_SONG.test("Bad Bunny’s Top 10 Most Streamed Songs"));
+  assert.ok(NOT_A_SONG.test("GASOLINA x EoO Mashup by Mpop_"));
+  assert.ok(NOT_A_SONG.test("making a BAD BUNNY beat"));
+  assert.ok(!NOT_A_SONG.test("Bad Bunny - Tití Me Preguntó (Video Oficial)"));
   assert.equal(durationSeconds("3:45"), 225);
   assert.equal(durationSeconds("1:02:03"), 3723);
   assert.equal(durationSeconds(undefined), undefined);

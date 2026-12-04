@@ -17,7 +17,9 @@ import { parseSpotifyLink, SPOTIFY_TYPE_LABEL } from "@/lib/shared/spotify";
 import { parseYouTubeLink, type VideoPage } from "@/lib/shared/youtube";
 import { Equalizer } from "./MusicDock";
 
-const artistHref = (s: { channelId: string; artist: string }) => `/music?a=${s.channelId}&n=${encodeURIComponent(s.artist)}`;
+/** The main artist of a song ("A, B" -> "A"; "ft." was already turned into a comma). */
+const mainArtist = (s: { artist: string }) => s.artist.split(/\s*,\s*/)[0] || s.artist;
+const artistHref = (s: Song) => `/music?a=${s.channelId}&n=${encodeURIComponent(mainArtist(s))}`;
 
 // ---------------------------------------------------------------- Data
 
@@ -208,18 +210,20 @@ function HomeView({ genre }: { genre: string }) {
 
 function ForYou() {
   const { recent } = useMusic();
-  // The last two different artists you played.
+  // The last two different artists you played (main artist only).
   const artists: Song[] = [];
   for (const r of recent) {
-    if (isSong(r) && r.artist && !artists.some((x) => x.artist === r.artist)) artists.push(r);
+    if (!isSong(r) || !r.artist) continue;
+    const main = mainArtist(r);
+    if (!artists.some((x) => x.artist === main)) artists.push({ ...r, artist: main });
     if (artists.length === 2) break;
   }
   return (
     <div className="flex flex-col gap-9">
       {recent.length > 0 && <JumpBackIn items={recent.slice(0, 8)} />}
-      {artists[0] && <SongRowFetch key={`like:${artists[0].artist}`} title={`Because you listened to ${artists[0].artist}`} params={{ op: "music-like", artist: artists[0].artist }} />}
+      {artists[0] && <SongRowFetch key={`like:${artists[0].artist}`} title={`Because you listened to ${artists[0].artist}`} params={{ op: "music-like", artist: artists[0].artist, id: artists[0].channelId }} />}
       {artists[0]?.channelId && <SongRowFetch key={`more:${artists[0].channelId}`} title={`More from ${artists[0].artist}`} href={artistHref(artists[0])} params={{ op: "music-artist", id: artists[0].channelId }} />}
-      {artists[1] && <SongRowFetch key={`like:${artists[1].artist}`} title={`Because you listened to ${artists[1].artist}`} params={{ op: "music-like", artist: artists[1].artist }} />}
+      {artists[1] && <SongRowFetch key={`like:${artists[1].artist}`} title={`Because you listened to ${artists[1].artist}`} params={{ op: "music-like", artist: artists[1].artist, id: artists[1].channelId }} />}
       {!artists.length && (
         <p className="rounded-2xl border border-white/10 bg-panel/50 px-5 py-4 text-sm text-ink-soft">
           Play a few songs and this page fills up with music like what you listen to.
@@ -383,7 +387,7 @@ function ArtistView({ id, name }: { id: string; name: string }) {
         <h2 className="text-xl font-semibold text-white">Latest songs</h2>
         {error ? <ErrorBox message={error} /> : songs ? songs.length ? <SongList songs={songs} /> : <p className="text-sm text-ink-soft">No songs found for this artist.</p> : <ListSkeleton />}
       </section>
-      {artist !== "Artist" && <SongRowFetch title="Fans also like" params={{ op: "music-like", artist }} />}
+      {artist !== "Artist" && <SongRowFetch title="Fans also like" params={{ op: "music-like", artist, id }} />}
     </div>
   );
 }

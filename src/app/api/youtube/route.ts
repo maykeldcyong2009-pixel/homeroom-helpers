@@ -9,7 +9,7 @@
  *   op=music-top&page=TOKEN       -> VideoPage<Song>   (Music tab)
  *   op=music-search&q=...         -> VideoPage<Song>
  *   op=music-artist&id=CHANNEL    -> { items: Song[] }
- *   op=music-like&artist=NAME     -> { items: Song[] }
+ *   op=music-like&artist=NAME&id=CHANNEL -> { items: Song[] }
  */
 import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
 import {
@@ -67,7 +67,8 @@ export async function GET(req: Request) {
       case "music-like": {
         const artist = p.get("artist")?.trim() ?? "";
         if (artist.length < 1 || artist.length > 80) return Response.json({ items: [] });
-        return Response.json({ items: await similarSongs(artist) });
+        const ch = p.get("id") ?? "";
+        return Response.json({ items: await similarSongs(artist, ID.test(ch) ? ch : undefined) });
       }
       default:
         return Response.json({ error: "Unknown request." }, { status: 400 });
