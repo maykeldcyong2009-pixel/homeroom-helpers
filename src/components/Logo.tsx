@@ -12,7 +12,7 @@ export function Logo({ size = 28 }: { size?: number }) {
       <defs>
         <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
           <stop offset="0" stopColor="#7c3aed" />
-          <stop offset="1" stopColor="#c026d3" />
+          <stop offset="1" stopColor="#3b82f6" />
         </linearGradient>
         <radialGradient id={`${id}-glow`} cx="0.3" cy="0.2" r="0.8">
           <stop offset="0" stopColor="#fff" stopOpacity="0.28" />

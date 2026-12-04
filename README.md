@@ -40,7 +40,7 @@ Most study chat tools need an account or a paid plan, and the free model offers 
   - **Comet Trail:** steer a growing comet to collect stardust.
   - **Star Pairs:** a memory card game.
   - **Math Sprint:** 60 seconds of arithmetic that gets harder as you go.
-- **Design:** a deep purple night sky with interactive stars, a constellation logo, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
+- **Design:** a deep purple-and-blue night sky with interactive stars, a constellation logo, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
 
 > The visible site never uses the word "AI". Models are always called "Helpers", and provider model names are scrubbed (for example, "Mistral AI" becomes "Mistral").
 

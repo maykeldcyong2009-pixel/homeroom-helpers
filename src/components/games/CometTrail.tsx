@@ -41,13 +41,13 @@ function draw(canvas: HTMLCanvasElement, s: CometState) {
   ctx.fill();
   ctx.restore();
 
-  // Tail: fades from fuchsia to violet
+  // Tail: fades from blue to violet
   const n = s.body.length;
   for (let i = n - 1; i >= 1; i--) {
     const [x, y] = s.body[i];
     const t = i / n;
     const size = cell * (0.78 - t * 0.38);
-    ctx.fillStyle = `rgba(${Math.round(192 - t * 60)}, ${Math.round(38 + t * 54)}, ${Math.round(211 + t * 35)}, ${0.95 - t * 0.6})`;
+    ctx.fillStyle = `rgba(${Math.round(59 + t * 65)}, ${Math.round(130 - t * 72)}, ${Math.round(246 - t * 9)}, ${0.95 - t * 0.6})`;
     ctx.beginPath();
     ctx.arc(x * cell + cell / 2, y * cell + cell / 2, size / 2, 0, Math.PI * 2);
     ctx.fill();

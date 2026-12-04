@@ -109,12 +109,12 @@ export function StarPairs() {
               className="flip aspect-square"
             >
               <span className={`flip-inner relative block h-full w-full ${shown ? "is-flipped" : ""}`}>
-                <span className="flip-face absolute inset-0 flex items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-[#3b1f73] to-[#4a1550] hover:border-white/30">
+                <span className="flip-face absolute inset-0 flex items-center justify-center rounded-xl border border-white/10 bg-gradient-to-br from-[#3b1f73] to-[#1d2a6e] hover:border-white/30">
                   <Sparkle aria-hidden size={18} className="text-white/25" />
                 </span>
                 <span
                   className={`flip-face flip-back absolute inset-0 flex items-center justify-center rounded-xl border ${
-                    found.has(c.pic) ? "border-fuchsia-400/70 bg-[#4a1d5e]" : "border-white/25 bg-[#2a1d45]"
+                    found.has(c.pic) ? "border-blue-400/70 bg-[#22337a]" : "border-white/25 bg-[#2a1d45]"
                   }`}
                 >
                   <Icon aria-hidden strokeWidth={1.75} className="size-1/2 text-white" />

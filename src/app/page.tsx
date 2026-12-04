@@ -59,7 +59,7 @@ export default function HomePage() {
           href="/games"
           className="chalkboard group flex flex-col items-start gap-4 rounded-2xl p-6 transition hover:-translate-y-0.5 sm:flex-row sm:items-center"
         >
-          <span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white">
+          <span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-blue-600 text-white">
             <Gamepad2 size={24} strokeWidth={1.75} />
           </span>
           <span className="flex-1">

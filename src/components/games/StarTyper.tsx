@@ -319,7 +319,7 @@ function MeteorWords() {
           value={
             <span className="flex gap-1 pt-1" aria-label={`${lives} of ${LIVES}`}>
               {Array.from({ length: LIVES }, (_, i) => (
-                <Heart key={i} aria-hidden size={16} className={i < lives ? "fill-fuchsia-400 text-fuchsia-400" : "text-white/20"} />
+                <Heart key={i} aria-hidden size={16} className={i < lives ? "fill-blue-400 text-blue-400" : "text-white/20"} />
               ))}
             </span>
           }
@@ -337,12 +337,12 @@ function MeteorWords() {
                 left: `${m.x}%`,
                 top: `${m.y * 100}%`,
                 background: "linear-gradient(180deg, rgb(139 92 246 / 0.0), rgb(139 92 246 / 0.35))",
-                boxShadow: "0 8px 24px -6px rgb(192 38 211 / 0.6)",
+                boxShadow: "0 8px 24px -6px rgb(59 130 246 / 0.6)",
               }}
             >
               {match ? (
                 <>
-                  <span className="text-fuchsia-300">{m.word.slice(0, typing.length)}</span>
+                  <span className="text-blue-300">{m.word.slice(0, typing.length)}</span>
                   <span className="text-white">{m.word.slice(typing.length)}</span>
                 </>
               ) : (
@@ -351,7 +351,7 @@ function MeteorWords() {
             </div>
           );
         })}
-        <div aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-violet-500 via-fuchsia-500 to-violet-500 opacity-70" />
+        <div aria-hidden className="absolute inset-x-0 bottom-0 h-1 bg-gradient-to-r from-violet-500 via-blue-500 to-violet-500 opacity-70" />
         {!running && (
           <BoardMessage title={over ? `Score ${over.score}` : "Meteor words"}>
             <p className="max-w-sm text-sm text-ink-soft">

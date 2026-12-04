@@ -10,12 +10,12 @@ import { useDirections } from "./useSwipe";
 
 const GAME = gameById("fusion")!;
 
-/** Tile look by value: violet for small numbers, through pink, to gold. */
+/** Tile look by value: violet for small numbers, through blue, to gold. */
 function tileStyle(v: number): React.CSSProperties {
   const step = Math.log2(v); // 1..11+
   const colors = [
     "#3b2470", "#4c2a91", "#5b21b6", "#6d28d9", "#7c3aed", "#9333ea",
-    "#a21caf", "#c026d3", "#db2777", "#e11d48", "#f59e0b", "#fbbf24",
+    "#6366f1", "#4f46e5", "#3b82f6", "#0ea5e9", "#f59e0b", "#fbbf24",
   ];
   const c = colors[Math.min(colors.length - 1, step - 1)];
   return {

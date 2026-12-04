@@ -179,7 +179,7 @@ export function StarField() {
           for (let j = i + 1; j < pts.length; j++) {
             const dist = Math.hypot(pts[i].x - pts[j].x, pts[i].y - pts[j].y);
             if (dist > LINK) continue;
-            ctx!.strokeStyle = `rgba(200,160,255,${0.45 * (1 - dist / LINK)})`;
+            ctx!.strokeStyle = `rgba(165,175,255,${0.45 * (1 - dist / LINK)})`;
             ctx!.beginPath();
             ctx!.moveTo(pts[i].x, pts[i].y);
             ctx!.lineTo(pts[j].x, pts[j].y);
@@ -200,7 +200,7 @@ export function StarField() {
         }
         const tail = ctx!.createLinearGradient(c.x, c.y, c.x - c.vx * 0.18, c.y - c.vy * 0.18);
         tail.addColorStop(0, `rgba(255,255,255,${0.9 * c.life})`);
-        tail.addColorStop(1, "rgba(200,150,255,0)");
+        tail.addColorStop(1, "rgba(150,175,255,0)");
         ctx!.strokeStyle = tail;
         ctx!.lineWidth = 1.6;
         ctx!.lineCap = "round";

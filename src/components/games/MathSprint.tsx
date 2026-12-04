@@ -88,9 +88,9 @@ export function MathSprint() {
     >
       <div className="notebook relative flex min-h-80 flex-col items-center justify-center gap-6 rounded-2xl border p-6">
         <div className="h-1.5 w-full max-w-sm overflow-hidden rounded-full bg-white/10" aria-hidden>
-          <div className="h-full bg-gradient-to-r from-violet-500 to-fuchsia-500 transition-[width] duration-200" style={{ width: `${(left / SECONDS) * 100}%` }} />
+          <div className="h-full bg-gradient-to-r from-violet-500 to-blue-500 transition-[width] duration-200" style={{ width: `${(left / SECONDS) * 100}%` }} />
         </div>
-        <p className={`text-5xl font-semibold text-white tabular-nums transition sm:text-6xl ${flash ? "scale-110 text-fuchsia-300" : ""}`} aria-live="polite">
+        <p className={`text-5xl font-semibold text-white tabular-nums transition sm:text-6xl ${flash ? "scale-110 text-blue-300" : ""}`} aria-live="polite">
           {phase === "playing" ? `${problem.text} = ?` : " "}
         </p>
         <div className="flex w-full max-w-xs gap-2">

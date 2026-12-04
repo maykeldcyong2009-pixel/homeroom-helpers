@@ -14,14 +14,14 @@ const TRIES = 6;
 const ROWS = ["qwertyuiop", "asdfghjkl", "zxcvbnm"];
 
 const TILE: Record<Mark | "empty" | "typed", string> = {
-  hit: "border-transparent bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white shadow-lg shadow-fuchsia-900/40",
+  hit: "border-transparent bg-gradient-to-br from-violet-500 to-blue-600 text-white shadow-lg shadow-blue-900/40",
   near: "border-cyan-300 bg-cyan-400/10 text-cyan-100",
   miss: "border-white/5 bg-white/[0.03] text-white/35",
   typed: "border-white/40 bg-white/5 text-white",
   empty: "border-white/10 bg-transparent",
 };
 const KEY: Record<Mark | "none", string> = {
-  hit: "bg-gradient-to-br from-violet-500 to-fuchsia-600 text-white",
+  hit: "bg-gradient-to-br from-violet-500 to-blue-600 text-white",
   near: "bg-cyan-400/20 text-cyan-100 ring-1 ring-cyan-300 ring-inset",
   miss: "bg-white/[0.03] text-white/30",
   none: "bg-white/10 text-white hover:bg-white/15",
@@ -196,7 +196,7 @@ export function WordOrbit() {
           ))}
         </div>
         <p className="text-center text-xs text-ink-soft">
-          <span className="mr-1 inline-block size-3 rounded bg-gradient-to-br from-violet-500 to-fuchsia-600 align-middle" /> right letter, right spot
+          <span className="mr-1 inline-block size-3 rounded bg-gradient-to-br from-violet-500 to-blue-600 align-middle" /> right letter, right spot
           <span className="mr-1 ml-3 inline-block size-3 rounded border-2 border-cyan-300 align-middle" /> in the word, wrong spot
         </p>
       </div>

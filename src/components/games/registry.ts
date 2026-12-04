@@ -21,7 +21,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Build real typing speed. Take a timed test or zap falling meteor words.",
     bestLabel: "WPM",
     Icon: Keyboard,
-    tint: ["#7c3aed", "#c026d3"],
+    tint: ["#7c3aed", "#3b82f6"],
   },
   {
     id: "words",
@@ -53,7 +53,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Flip the cards and match every pair in as few moves as you can.",
     bestLabel: "moves",
     Icon: SquareStack,
-    tint: ["#a21caf", "#e11d48"],
+    tint: ["#a855f7", "#4f46e5"],
   },
   {
     id: "math",
