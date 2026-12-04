@@ -26,10 +26,8 @@ const NO_POS: Pos = null;
 const EDGE = 8;
 /** A size the listener picked with the corner handle: the panel's width and the video/player height. */
 type Size = { w: number; h: number };
-/** Separate sizes for the full player and the minimized song window (mini: island width + square cover size). */
+/** Separate sizes for the full player and the minimized song window (mini: only `h`, the island's player height, is used). */
 type Sizes = { full?: Size; mini?: Size };
-/** The island's text and buttons need this much room beside the cover. */
-const ISLAND_INFO = 166;
 const ISLAND_TOP = 72;
 const NO_SIZES: Sizes = {};
 /** Which corner the resize handle sits in: the one facing the middle of the screen (never top-right, where Close is). */
@@ -160,9 +158,8 @@ export function MusicDock() {
     setResizing(false);
   };
 
-  // Island resize handle (bottom right). The island stays centred, so moving the
-  // handle sideways grows both sides; down/up makes the cover (YouTube's player,
-  // at least 200 x 200) bigger or smaller.
+  // Island resize bar (bottom edge): drag down to make the island taller, up to
+  // make it shorter. Only the height changes; YouTube's player stays >= 200 x 200.
   const onIslandDown = (e: React.PointerEvent) => {
     if (e.button !== 0) return;
     e.stopPropagation();
@@ -171,7 +168,7 @@ export function MusicDock() {
     if (!r || !media) return;
     grow.current = {
       x: e.clientX, y: e.clientY, w: r.width, h: media.height, chrome: 0, left: r.left, top: r.top, right: r.right, bottom: r.bottom,
-      id: e.pointerId, mode: "mini", corner: "br", minW: 200 + ISLAND_INFO, minH: 200,
+      id: e.pointerId, mode: "mini", corner: "br", minW: 0, minH: 200,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setResizing(true);
@@ -179,11 +176,9 @@ export function MusicDock() {
   const onIslandMove = (e: React.PointerEvent) => {
     const g = grow.current;
     if (!g || g.id !== e.pointerId) return;
-    const maxW = window.innerWidth - 16;
-    const maxC = Math.max(200, Math.min(480, window.innerHeight - ISLAND_TOP - 40, maxW - ISLAND_INFO));
-    const c = Math.round(Math.min(maxC, Math.max(200, g.h + (e.clientY - g.y))));
-    const w = Math.round(Math.min(maxW, Math.max(c + ISLAND_INFO, g.w + (e.clientX - g.x) * 2)));
-    setSizes((s) => ({ ...s, mini: { w, h: c } }));
+    const maxH = Math.max(200, Math.min(520, window.innerHeight - ISLAND_TOP - 48));
+    const h = Math.round(Math.min(maxH, Math.max(200, g.h + (e.clientY - g.y))));
+    setSizes((s) => ({ ...s, mini: { w: 0, h } }));
   };
   const busy = dragging || resizing;
   const miniSize = mini ? sizes.mini : undefined;
@@ -191,7 +186,7 @@ export function MusicDock() {
   const place = island
     ? "top-[4.5rem] left-1/2 h-10 w-[min(17rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full bg-black shadow-[0_8px_30px_rgb(0_0_0/0.6)] ring-1 ring-white/10"
     : mini
-    ? "top-[4.5rem] left-1/2 w-[min(25rem,calc(100vw-1rem))] -translate-x-1/2 rounded-[2.25rem] bg-black p-2 shadow-[0_14px_44px_rgb(0_0_0/0.75)] ring-1 ring-white/10"
+    ? "top-[4.5rem] left-1/2 w-[min(25rem,calc(100vw-1rem))] -translate-x-1/2 rounded-[2.25rem] bg-black p-2 pb-4 shadow-[0_14px_44px_rgb(0_0_0/0.75)] ring-1 ring-white/10"
     : `${moved ? "" : "right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]"} rounded-[1.4rem] border border-white/10 bg-[#0a0a0a]/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl ${
         size ? "max-w-[calc(100vw-1rem)]" : `w-[calc(100vw-1.5rem)] ${view === "big" ? (song ? "sm:w-[28rem]" : "sm:w-[26rem]") : song ? "sm:w-[24rem]" : "sm:w-[22rem]"}`
       } ${busy ? "select-none shadow-[0_20px_60px_rgb(0_0_0/0.7)] ring-2 ring-white/30" : ""} ${dragging ? "cursor-grabbing" : ""} ${resizing ? "cursor-nwse-resize" : ""}`;
@@ -208,7 +203,6 @@ export function MusicDock() {
         style={{
           ...(moved ? { left: pos.x, top: pos.y } : {}),
           ...(size ? { width: size.w } : {}),
-          ...(miniSize ? { width: `min(${miniSize.w}px, calc(100vw - 1rem))` } : {}),
         }}
       >
         {island && <Island item={current} onOpen={() => setView("small")} />}
@@ -279,21 +273,19 @@ export function MusicDock() {
             </svg>
           </span>
         )}
-        {/* Island resize handle: drag to make the minimized player bigger or smaller, double-click to reset */}
+        {/* Island resize bar: drag up or down to change the height, double-click to reset */}
         {mini && (
           <span
             role="presentation"
-            title="Drag to resize. Double-click to reset."
+            title="Drag up or down to resize. Double-click to reset."
             onPointerDown={onIslandDown}
             onPointerMove={onIslandMove}
             onPointerUp={onGrowUp}
             onPointerCancel={onGrowUp}
             onDoubleClick={() => setSizes((s) => ({ ...s, mini: undefined }))}
-            className="absolute right-2.5 bottom-2.5 z-10 flex size-7 cursor-nwse-resize touch-none items-end justify-end p-1.5 text-white/45 hover:text-white"
+            className="group absolute inset-x-12 bottom-0 z-10 flex h-4 cursor-ns-resize touch-none items-center justify-center"
           >
-            <svg aria-hidden viewBox="0 0 10 10" className="size-2.5">
-              <path d="M9 1 1 9M9 5 5 9" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
-            </svg>
+            <span aria-hidden className={`h-1 w-10 rounded-full transition-colors ${resizing ? "bg-white/70" : "bg-white/25 group-hover:bg-white/60"}`} />
           </span>
         )}
       </section>
@@ -465,7 +457,7 @@ function SongPlayer({ mini, mediaHeight, cover, still }: { mini: boolean; mediaH
       <div
         data-media
         className={`overflow-hidden bg-black ${mediaHeight ? "w-full rounded-xl" : `${still ? "" : "transition-all duration-500"} ${mini ? "size-[200px] shrink-0 rounded-[1.75rem]" : "aspect-video min-h-[200px] w-full rounded-xl"}`}`}
-        style={mediaHeight ? { height: mediaHeight } : mini && cover ? { width: cover, height: cover } : undefined}
+        style={mediaHeight ? { height: mediaHeight } : mini && cover ? { height: cover } : undefined}
       >
         <iframe
           ref={frame}
@@ -559,6 +551,7 @@ function SongPlayer({ mini, mediaHeight, cover, still }: { mini: boolean; mediaH
           <button type="button" onClick={() => setView("small")} className="mt-1.5 min-w-0 text-left" aria-label={`Open the full player: ${current.title} by ${current.artist}`}>
             <span className={`${cover && cover > 260 ? "line-clamp-3 text-base" : "line-clamp-2 text-sm"} leading-snug font-semibold text-white`}>{current.title}</span>
             <span className="mt-0.5 block truncate text-xs text-ink-soft">{current.artist}</span>
+            {cover && cover > 250 && queue[0] && <span className="mt-2 block truncate text-xs text-ink-soft">Next: {queue[0].title}</span>}
           </button>
           <div aria-hidden className="mt-2 h-0.5 overflow-hidden rounded-full bg-white/15">
             <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${time.len ? Math.min(100, (time.at / time.len) * 100) : 0}%` }} />
@@ -574,7 +567,7 @@ function SongPlayer({ mini, mediaHeight, cover, still }: { mini: boolean; mediaH
               <SkipForward aria-hidden size={17} />
             </button>
           </div>
-          <div className="mt-2 flex items-center gap-1 pr-8">
+          <div className="mt-2 flex items-center justify-between">
             <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-white" onClick={() => toggleLike(current)} aria-pressed={liked} aria-label={liked ? "Remove from Liked songs" : "Add to Liked songs"}>
               <Heart aria-hidden size={16} className={liked ? "fill-white text-white" : ""} />
             </button>
