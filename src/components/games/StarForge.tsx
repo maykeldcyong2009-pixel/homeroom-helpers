@@ -14,6 +14,7 @@ import {
   importSave, newsFor, nextStarDelay, offlineEarnings, pendingShards, PERKS, rollStarBonus, shardBonus, shardsAvailable,
 } from "@/lib/games/forge";
 import { formatNum } from "@/lib/games/idle";
+import { ForgeStar } from "./ForgeStar";
 import { GameFrame, Stat } from "./GameFrame";
 import { gameById } from "./registry";
 import { useGameLoop, useSavedGame } from "./useSavedGame";
@@ -188,19 +189,9 @@ export function StarForge() {
                 }
               }}
               aria-label={`Tap the star for ${formatNum(tapValue)} stardust`}
-              className="relative size-52 touch-manipulation rounded-full transition select-none active:scale-95 sm:size-60"
+              className="relative size-56 touch-manipulation rounded-full transition duration-100 select-none active:scale-[0.93] sm:size-64"
             >
-              <span aria-hidden className={`absolute inset-0 animate-pulse rounded-full ${buffs.length ? "bg-[radial-gradient(circle,rgb(251_191_36/0.5),rgb(139_92_246/0.3)_45%,transparent_70%)]" : "bg-[radial-gradient(circle,rgb(139_92_246/0.55),rgb(59_130_246/0.25)_45%,transparent_70%)]"}`} />
-              <svg aria-hidden viewBox="0 0 100 100" className="relative h-full w-full drop-shadow-[0_0_30px_rgb(167_139_250/0.8)]">
-                <defs>
-                  <linearGradient id="forge-star" x1="0" y1="0" x2="1" y2="1">
-                    <stop offset="0" stopColor="#f5f3ff" />
-                    <stop offset="0.5" stopColor="#e5e5e5" />
-                    <stop offset="1" stopColor="#a3a3a3" />
-                  </linearGradient>
-                </defs>
-                <path d="M50 6 L61 37 L94 38 L68 58 L77 90 L50 71 L23 90 L32 58 L6 38 L39 37 Z" fill="url(#forge-star)" stroke="#fff" strokeOpacity="0.6" strokeWidth="1.5" strokeLinejoin="round" />
-              </svg>
+              <ForgeStar orbiters={Object.values(s.owned).filter((n) => (n ?? 0) > 0).length} boosted={buffs.length > 0} />
               {pops.map((p) => (
                 <span key={p.id} aria-hidden className="pointer-events-none absolute animate-[float-up_0.9s_ease-out_forwards] text-lg font-semibold text-white" style={{ left: p.x, top: p.y }}>
                   {p.text}

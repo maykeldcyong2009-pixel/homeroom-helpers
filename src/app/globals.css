@@ -320,6 +320,19 @@ code, pre, kbd { font-family: var(--font-mono); }
   0% { transform: translateX(-60px) rotate(-10deg); }
   100% { transform: translateX(calc(100cqw + 60px)) rotate(10deg); }
 }
+/* Star Forge: tap shockwave, sparks and the breathing halo */
+@keyframes ring {
+  from { transform: scale(0.4); opacity: 1; }
+  to { transform: scale(2.3); opacity: 0; }
+}
+@keyframes spark {
+  from { transform: translate(-50%, -50%); opacity: 1; }
+  to { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(0.3); opacity: 0; }
+}
+@keyframes breathe {
+  0%, 100% { transform: scale(0.92); opacity: 0.75; }
+  50% { transform: scale(1.06); opacity: 1; }
+}
 @keyframes eq {
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
