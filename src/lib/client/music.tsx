@@ -194,7 +194,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
         }
         setCurrent(item);
         setQueue(upNext.map(plainSong));
-        setView((v) => (v === "island" ? "small" : v));
+        // A minimized player stays minimized: the island just shows the new song.
         remember(item);
       });
     },
