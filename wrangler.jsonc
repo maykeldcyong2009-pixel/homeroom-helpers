@@ -1,0 +1,30 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"main": ".open-next/worker.js",
+	"name": "homeroom-helpers",
+	"compatibility_date": "2026-11-01",
+	"compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+	"assets": {
+		"directory": ".open-next/assets",
+		"binding": "ASSETS"
+	},
+	"services": [
+		{
+			// Self-reference service binding; the service name must match the worker name.
+			"binding": "WORKER_SELF_REFERENCE",
+			"service": "homeroom-helpers"
+		}
+	],
+	// Shared cache for model lists + health checks (see src/lib/server/sharedCache.ts).
+	// Optional: remove this to run without it. To use your own, create one with
+	//   npx wrangler kv namespace create HH_CACHE   and paste its id here.
+	"kv_namespaces": [{ "binding": "HH_CACHE", "id": "a3930499557b409fa9f22e41b8e82650" }],
+	// Cloudflare Workers AI: free Helpers with no API key (uses the account's
+	// free daily allowance). Remove this to turn the Cloudflare Helpers off.
+	"ai": { "binding": "AI" },
+	"observability": { "enabled": true },
+	// The provider keys are secrets, never vars:
+	//   npx wrangler secret put NVIDIA_API_KEY
+	//   npx wrangler secret put OPENROUTER_API_KEY
+	//   npx wrangler secret put GEMINI_API_KEY
+}

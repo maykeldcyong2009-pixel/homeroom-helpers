@@ -1,0 +1,41 @@
+{
+  "name": "homeroom-helpers",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "lint": "eslint",
+    "test": "tsx --test tests/*.test.ts",
+    "preview": "npm run build:worker && opennextjs-cloudflare preview",
+    "deploy": "npm run build:worker && opennextjs-cloudflare deploy",
+    "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
+    "build:worker": "opennextjs-cloudflare build && node scripts/patch-worker.mjs",
+    "deploy:embedded": "npm run build:worker && node scripts/embed-assets.mjs && wrangler deploy -c wrangler.embed.jsonc"
+  },
+  "dependencies": {
+    "@opennextjs/cloudflare": "^1.20.19",
+    "katex": "^0.19.1",
+    "lucide-react": "^0.469.0",
+    "next": "16.5.0",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-markdown": "^10.1.0",
+    "rehype-katex": "^7.0.1",
+    "remark-gfm": "^4.0.1",
+    "remark-math": "^6.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@types/node": "^20",
+    "@types/react": "^19",
+    "@types/react-dom": "^19",
+    "eslint": "^10",
+    "eslint-config-next": "16.5.0",
+    "tailwindcss": "4.3.3",
+    "tsx": "^4.19.2",
+    "typescript": "^5",
+    "wrangler": "^4.170.0"
+  }
+}

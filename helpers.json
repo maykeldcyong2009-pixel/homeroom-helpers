@@ -1,0 +1,294 @@
+{
+  "_readme": "Admin config for Homeroom Helpers. Edit and save: changes apply on the next page load, no code changes or rebuild needed. See README.md > 'Admin: helpers.json' for every field.",
+
+  "settings": {
+    "refreshMinutes": 60,
+    "busyCooldownSeconds": 60,
+    "hiddenAfterErrorMinutes": 30,
+    "maxReplyTokens": 4096,
+    "requestsPerMinutePerVisitor": 20,
+    "probeOnStartup": { "nvidia": "featured", "gemini": "featured", "openrouter": "none", "workersai": "none", "groq": "featured", "cerebras": "featured" },
+    "autoDiscover": { "nvidia": true, "openrouter": true, "gemini": true, "workersai": true, "groq": true, "cerebras": true },
+    "rateLimitScope": { "nvidia": "provider", "openrouter": "model", "gemini": "model", "workersai": "model", "groq": "model", "cerebras": "model" }
+  },
+
+  "classrooms": [
+    { "id": "nvidia", "name": "NVIDIA", "emoji": "🟩", "blurb": "Powerful Helpers hosted by NVIDIA, from quick thinkers to deep thinkers." },
+    { "id": "deepseek", "name": "DeepSeek", "emoji": "🐋", "blurb": "DeepSeek Helpers that love step-by-step reasoning." },
+    { "id": "gemini", "name": "Gemini", "emoji": "🌻", "blurb": "Google's Helpers: great all-rounders, and they can read pictures." },
+    { "id": "cloudflare", "name": "Cloudflare", "emoji": "🟧", "blurb": "Helpers that run on Cloudflare, right where this site lives. No extra key needed." },
+    { "id": "groq", "name": "Groq", "emoji": "⚡", "blurb": "Some of the fastest Helpers anywhere." },
+    { "id": "cerebras", "name": "Cerebras", "emoji": "🚀", "blurb": "Answers in the blink of an eye." },
+    { "id": "more", "name": "More Helpers", "emoji": "🎒", "blurb": "Even more free Helpers to try out." }
+  ],
+
+  "classroomRules": [
+    { "provider": "nvidia", "classroom": "nvidia" },
+    { "provider": "gemini", "classroom": "gemini" },
+    { "provider": "openrouter", "match": ["*deepseek*"], "classroom": "deepseek" },
+    { "provider": "workersai", "classroom": "cloudflare" },
+    { "provider": "groq", "classroom": "groq" },
+    { "provider": "cerebras", "classroom": "cerebras" },
+    { "provider": "openrouter", "classroom": "more" }
+  ],
+
+  "hide": [
+    "nvidia:*embed*", "nvidia:*rerank*", "nvidia:*retriever*", "nvidia:*guard*", "nvidia:*safety*",
+    "nvidia:*reward*", "nvidia:*-pii*", "nvidia:*parse*", "nvidia:*ocr*", "nvidia:*yolox*",
+    "nvidia:*topic-control*", "nvidia:*riva*", "nvidia:*clip*", "nvidia:*deplot*", "nvidia:*cosmos*",
+    "nvidia:*detector*", "nvidia:*translate*", "nvidia:*-tts*", "nvidia:*asr*", "nvidia:*-base",
+    "gemini:*embedding*", "gemini:*tts*", "gemini:*image*", "gemini:*imagen*", "gemini:*veo*",
+    "gemini:*live*", "gemini:*audio*", "gemini:*robotics*", "gemini:*computer-use*", "gemini:aqa",
+    "gemini:*-exp-*", "gemini:*-pro*",
+    "openrouter:*guard*",
+    "workersai:*guard*", "workersai:*lora*", "workersai:*clairic*", "workersai:*clef*", "workersai:*phonellm*",
+    "workersai:*eurollm*", "workersai:*apertus*", "workersai:*inkling*", "workersai:*glm-5*", "workersai:*deepseek-v4*",
+    "workersai:*llama-3.2-11b-vision*",
+    "groq:*whisper*", "groq:*tts*", "groq:*guard*", "groq:*playai*", "groq:*orpheus*", "groq:*compound*"
+  ],
+
+  "helpers": [
+    {
+      "provider": "workersai",
+      "model": "@cf/openai/gpt-oss-120b",
+      "nickname": "Atlas",
+      "specialty": "A big thinker for hard problems. Shows its scratch work.",
+      "speed": "slow",
+      "tags": ["smart"],
+      "featured": true,
+      "backups": ["groq:*gpt-oss-120b*", "cerebras:*gpt-oss-120b*"]
+    },
+    {
+      "provider": "workersai",
+      "model": "@cf/meta/llama-4-scout-17b-16e-instruct",
+      "nickname": "Scout",
+      "specialty": "Reads photos of your work and explains what it sees.",
+      "speed": "fast",
+      "vision": true,
+      "tags": ["vision"],
+      "featured": true
+    },
+    {
+      "provider": "workersai",
+      "model": "@cf/google/gemma-4-26b-a4b-it",
+      "nickname": "Gemma",
+      "realName": "Google Gemma 4",
+      "specialty": "Google's Gemma 4: clear, friendly explanations for any subject. Reads pictures too.",
+      "speed": "fast",
+      "vision": true,
+      "tags": ["fast", "vision"],
+      "featured": true,
+      "backups": ["gemini:gemma-4*", "openrouter:google/gemma*:free"]
+    },
+    {
+      "provider": "workersai",
+      "model": "@cf/qwen/qwen3.8-27b",
+      "nickname": "Sage",
+      "specialty": "Careful, step-by-step reasoning for math and science.",
+      "speed": "slow",
+      "tags": ["smart"],
+      "featured": true
+    },
+    {
+      "provider": "workersai",
+      "model": "@cf/qwen/qwen2.5-coder-32b-instruct",
+      "nickname": "Byte",
+      "specialty": "Coding help: explains code, finds bugs and suggests fixes.",
+      "speed": "fast",
+      "tags": ["coding"],
+      "featured": true
+    },
+    {
+      "provider": "groq",
+      "model": "openai/gpt-oss-120b",
+      "match": ["*gpt-oss-120b*"],
+      "nickname": "Bolt",
+      "specialty": "A big, smart model that answers incredibly fast.",
+      "speed": "fast",
+      "tags": ["fast", "smart"],
+      "featured": true,
+      "backups": ["cerebras:*gpt-oss-120b*", "workersai:*gpt-oss-120b*"]
+    },
+    {
+      "provider": "cerebras",
+      "model": "gpt-oss-120b",
+      "match": ["*gpt-oss-120b*"],
+      "nickname": "Rocket",
+      "specialty": "Answers in a blink. Great for quick checks and quizzes.",
+      "speed": "fast",
+      "tags": ["fast", "smart"],
+      "featured": true,
+      "backups": ["groq:*gpt-oss-120b*", "workersai:*gpt-oss-120b*"]
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3-ultra-550b-a55b",
+      "match": ["*nemotron*ultra*"],
+      "nickname": "Principal Nemo",
+      "emoji": "🎓",
+      "specialty": "The most powerful Helper here. Great for hard problems and deep thinking.",
+      "speed": "slow",
+      "tags": ["smart"],
+      "featured": true,
+      "backups": ["openrouter:nvidia/*nemotron*:free"]
+    },
+    {
+      "provider": "nvidia",
+      "model": "nemotron-3.5-super-vl-120b-a12b",
+      "match": ["*nemotron*super*vl*"],
+      "nickname": "Ms. Super Vision",
+      "emoji": "🔍",
+      "specialty": "Reads photos of your work, worksheets and diagrams.",
+      "speed": "slow",
+      "vision": true,
+      "tags": ["smart", "vision"],
+      "featured": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "nvidia/nemotron-3.5-lightning-30b-a3b",
+      "match": ["*nemotron*lightning*"],
+      "nickname": "Lightning Lenny",
+      "emoji": "⚡",
+      "specialty": "Super-fast answers for quick questions.",
+      "speed": "fast",
+      "tags": ["fast"],
+      "featured": true,
+      "backups": ["openrouter:nvidia/*nemotron*nano*:free"]
+    },
+    {
+      "provider": "nvidia",
+      "model": "mistral-nemotron",
+      "nickname": "Coach Code",
+      "emoji": "🧑‍💻",
+      "specialty": "Coding help: explains code, finds bugs, teaches programming.",
+      "speed": "fast",
+      "tags": ["coding"],
+      "featured": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "deepseek-v4.1-flash",
+      "match": ["*deepseek-v4*flash*"],
+      "nickname": "Deep Dive Dana",
+      "emoji": "🤿",
+      "specialty": "DeepSeek on NVIDIA. Dives deep into tricky topics.",
+      "speed": "fast",
+      "tags": ["smart"],
+      "featured": true,
+      "backups": ["openrouter:deepseek/*:free"]
+    },
+    {
+      "provider": "nvidia",
+      "model": "glm-4.7",
+      "match": ["*glm*4.7*", "*glm4.7*"],
+      "nickname": "Professor Glimmer",
+      "emoji": "🧩",
+      "specialty": "Puzzles, logic and careful explanations.",
+      "tags": ["smart", "coding"],
+      "featured": true
+    },
+    {
+      "provider": "nvidia",
+      "model": "qwen3.5-vl",
+      "match": ["*qwen3.5*vl*", "*qwen3.5*"],
+      "nickname": "Quill the Qwen",
+      "emoji": "🖼️",
+      "specialty": "Looks at pictures and charts and explains what it sees.",
+      "vision": true,
+      "tags": ["vision"],
+      "featured": true
+    },
+
+    {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-v4-flash-0731:free",
+      "match": ["deepseek/deepseek-v4*flash*:free"],
+      "nickname": "Professor Deep",
+      "emoji": "🐋",
+      "specialty": "DeepSeek's all-rounder. Good at almost every subject.",
+      "speed": "fast",
+      "tags": ["smart"],
+      "featured": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "deepseek/deepseek-r1:free",
+      "match": ["deepseek/deepseek-r1*:free"],
+      "nickname": "Dr. Reasoning",
+      "emoji": "🧠",
+      "specialty": "Thinks step by step and shows its scratch work.",
+      "speed": "slow",
+      "tags": ["smart"],
+      "featured": true
+    },
+    {
+      "provider": "openrouter",
+      "model": "openrouter/free",
+      "assumeAvailable": true,
+      "nickname": "Surprise Sub",
+      "realName": "Random free pick",
+      "emoji": "🎲",
+      "specialty": "A surprise every time: picks a random free Helper for you.",
+      "speed": "fast",
+      "featured": true
+    },
+    {
+      "provider": "openrouter",
+      "match": ["nvidia/*nemotron*super*:free", "nvidia/*nemotron*:free"],
+      "nickname": "Backup Nemo",
+      "emoji": "🛟",
+      "specialty": "Nemotron's twin. Steps in when the NVIDIA Helpers are busy.",
+      "classroom": "nvidia",
+      "tags": ["smart"]
+    },
+
+    {
+      "provider": "gemini",
+      "model": "gemini-3.8-flash",
+      "match": ["gemini-3.8-flash*"],
+      "nickname": "Mr. Gemini",
+      "emoji": "♊",
+      "specialty": "Google's best all-round Helper. Reads pictures too.",
+      "speed": "fast",
+      "vision": true,
+      "tags": ["smart", "vision"],
+      "featured": true
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.6-flash",
+      "match": ["gemini-3.6-flash*"],
+      "nickname": "Gemini Junior",
+      "emoji": "🌱",
+      "specialty": "Friendly and quick, great for everyday questions.",
+      "speed": "fast",
+      "vision": true,
+      "tags": ["vision"],
+      "featured": true
+    },
+    {
+      "provider": "gemini",
+      "model": "gemini-3.5-flash-lite",
+      "match": ["gemini-3.5-flash-lite*", "gemini-*-flash-lite*"],
+      "nickname": "Quick Quiz Quinn",
+      "emoji": "🏃",
+      "specialty": "Super fast. Perfect for quizzes and quick facts.",
+      "speed": "fast",
+      "vision": true,
+      "tags": ["fast", "vision"],
+      "featured": true
+    },
+    {
+      "provider": "gemini",
+      "model": "gemma-4",
+      "match": ["gemma-4*-it", "gemma-4*"],
+      "nickname": "Gemma the Tutor",
+      "emoji": "💎",
+      "specialty": "A patient tutor who explains things simply.",
+      "tags": ["fast"],
+      "featured": true,
+      "backups": ["workersai:*gemma-4*", "openrouter:google/gemma*:free"]
+    }
+  ]
+}
