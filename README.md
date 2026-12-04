@@ -1,25 +1,41 @@
-# 🍎 Homeroom Helpers
+# Homeroom Helpers
 
-**Your study squad, always free.** A friendly, school-themed site where students chat with lots of free AI models, which the site calls **Helpers**. The models come from three free tiers:
+**Your study squad, always free.** A study website where students chat with free models, called **Helpers**, from six providers in one place. No sign-up, no paid plan.
 
-| Classroom | Provider | Key |
-|---|---|---|
-| 🟩 NVIDIA Classroom | build.nvidia.com (`integrate.api.nvidia.com/v1`) | `NVIDIA_API_KEY` |
-| 🐋 DeepSeek Den + 🎒 More Free Friends | OpenRouter (`openrouter.ai/api/v1`, every `:free` model) | `OPENROUTER_API_KEY` |
-| 🌻 Gemini Garden | Google AI Studio (Gemini API) | `GEMINI_API_KEY` |
+**Live site:** https://homeroom-helpers.homerooms.workers.dev
 
-> The visible UI never uses the word "AI". Models are always called "Helpers". Model names from providers are also scrubbed (for example, "Mistral AI" becomes "Mistral").
+![Home page](docs/screenshots/home.png)
+
+| Chat, with Auto-pick choosing the Helper | Settings: Auto-pick, Team mode, Token saver |
+|---|---|
+| ![Chat](docs/screenshots/chat.png) | ![Settings](docs/screenshots/settings.png) |
+
+<img src="docs/screenshots/phone.png" alt="Chat on a phone" width="260">
+
+## Why
+
+Most study chat tools need an account or a paid plan, and the free model offers are scattered across many companies, each with its own sign-up and limits. Homeroom Helpers puts them behind one simple site:
+
+- **Dozens of free Helpers** from NVIDIA, OpenRouter, Google Gemini, Cloudflare Workers AI, Groq and Cerebras.
+- **Keys stay on the server.** Students never see or need one, and real model ids never reach the browser.
+- **It keeps working.** When a free model hits its limit, the site switches or suggests a similar Helper.
+- **Free to run.** It runs on Cloudflare's free plan, so any student or teacher can host a copy.
 
 ## Features
 
-- **Home:** a chalkboard hero, subject quick-starts, and a Helper grid grouped by classroom. Filter by ⚡ Fast, 🧠 Smart, 👀 Reads Images or 💻 Coding, or search.
-- **Persona cards:** each card has an emoji avatar, nickname, the friendly model name ("aka …"), a specialty, a speed badge (⚡ / 🐢), a "can see pictures" badge and a live **Free / Busy** tag.
-- **Study desk (`/chat`):** a Helper picker, notebook-paper chat, streaming replies, Markdown + tables + KaTeX math, copyable code blocks, collapsible "Scratch work" for Helpers that think out loud, photo upload (downscaled in the browser) for Helpers that can see pictures, Stop, and 🧽 Clear desk.
-- **Busy handling:** when a provider returns 429, the student sees *"This Helper is on a break, try another!"* with one-tap **Switch to …** buttons. Switching re-asks the same question.
-- **Compare (`/compare`):** ask up to 3 Helpers one question and read the answers side by side. On phones the columns swipe.
-- **Subjects:** Math, Writing, Science, History and Coding. Each one adds teaching instructions to the Helper and offers starter questions.
-- **🎒 Study Kit:** a Pomodoro timer (keeps running across pages, rings a bell), a flashcard maker ("Make flashcard" from any answer), and a "Save to notebook" list. All of it is kept in `localStorage`.
-- Mobile-first layout, 44px+ tap targets, AA-contrast colors, keyboard focus rings, reduced-motion support, and a pencil-scribble loading animation.
+- **Study chat (`/chat`):** streaming answers with Markdown, tables, math (KaTeX) and copyable code. Thinking models show their "Scratch work" in a fold-out. There's Stop, Clear chat, and starter questions for each subject.
+- **Pictures:** attach up to 4 photos of homework. Every Helper can use them, even ones that can't see images (see [Pictures](#pictures)).
+- **Settings (gear button):**
+  - **Auto-pick** sends each question to the Helper best at it (math, code, writing…).
+  - **Team mode** has three Helpers draft answers and combines them.
+  - **Token saver** asks for short answers to stretch the free limits.
+- **Compare (`/compare`):** ask up to 3 Helpers the same question and read the answers side by side.
+- **Subjects:** Math, Writing, Science, History and Coding. Each one adds teaching instructions and starter questions.
+- **Study Kit:** a focus timer, flashcards ("Make flashcard" from any answer) and a notebook ("Save to notebook"). All of it is kept in the browser.
+- **Busy handling:** a rate-limited Helper shows as Busy, with one-tap "Switch to …" buttons that re-ask the question.
+- **Design:** a dark night sky with interactive stars, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
+
+> The visible site never uses the word "AI". Models are always called "Helpers", and provider model names are scrubbed (for example, "Mistral AI" becomes "Mistral").
 
 ## Quick start
 
@@ -27,11 +43,10 @@
 npm install
 cp .env.example .env.local     # then paste your keys
 npm run dev                     # http://localhost:3000
-# production:
-npm run build && npm start
+npm test                        # unit tests
 ```
 
-You can start with any one key; the other classrooms just stay hidden. Under **Home → Teacher's corner** the site lists which keys are missing.
+You can start with any one key; the other providers just stay hidden. The home page's **Setup notes** list which keys are missing. Cloudflare Workers AI needs no key, but it only works on Workers (see [Deploying](#deploying-to-cloudflare-workers)).
 
 ## Getting the free keys
 
@@ -143,10 +158,10 @@ Notes:
 
 ## Pictures
 
-Students can attach up to 4 pictures by tapping 📷, pasting or drag-and-drop.
-- Helpers with 👀 see the pictures directly.
+Students can attach up to 4 pictures with the picture button, by pasting, or by drag-and-drop.
+- Helpers marked "Reads Images" see the pictures directly.
 - Every other Helper still gets them: a free picture-reading Helper writes notes first. It prefers Gemini, then fast and featured vision Helpers, and transcribes text, math (as LaTeX) and diagrams. Those notes are passed along with the question.
-- The notes show in a collapsible "👀 Picture notes" panel. They're reused for follow-up questions and cached for 10 minutes by picture hash. See `src/lib/server/pictureReader.ts`.
+- The notes show in a collapsible "Picture notes" panel. They're reused for follow-up questions and cached for 10 minutes by picture hash. See `src/lib/server/pictureReader.ts`.
 
 ## Chat settings (gear button)
 
@@ -161,11 +176,12 @@ Compare mode only uses Token saver (it already asks specific Helpers side by sid
 ## How it works
 
 ```
-browser ──/api/helpers──▶ registry ──▶ provider adapters ──▶ NVIDIA / OpenRouter / Gemini
-        ──/api/chat────▶ (keys live here, server only)
+browser ──/api/helpers──▶ registry ──────────▶ provider adapters ──▶ NVIDIA / OpenRouter / Gemini
+        ──/api/chat────▶ answer.ts (settings)        (keys live here,     Cloudflare / Groq / Cerebras
+                                                       server only)
 ```
 
-- `src/lib/server/providers/`: one small adapter per provider. NVIDIA and OpenRouter share `openaiCompat.ts`. `gemini.ts` translates to and from Gemini's `contents/parts` format (and works around Gemma models rejecting system instructions). Every adapter turns errors into a `ProviderError` with a `kind` (`rate_limit`, `not_found`, `quota_zero`, …).
+- `src/lib/server/providers/`: one small adapter per provider. NVIDIA, OpenRouter, Groq, Cerebras and Workers AI share `openaiCompat.ts`. `gemini.ts` translates to and from Gemini's `contents/parts` format (and works around Gemma models rejecting system instructions). Every adapter turns errors into a `ProviderError` with a `kind` (`rate_limit`, `not_found`, `quota_zero`, …).
 - `src/lib/server/registry.ts`: loads model lists (cached and refreshed in the background), merges them with `helpers.json`, probes featured Helpers at startup, and gives each Helper an opaque id. Real model ids never reach the browser.
 - `src/lib/server/status.ts`: the in-memory health board. A **429 marks the Helper Busy** until `Retry-After` (or the cooldown). For NVIDIA the whole provider goes Busy, because its limit is per key. OpenRouter's daily free cap also applies provider-wide. **Any other error hides the Helper** for `hiddenAfterErrorMinutes`, then it gets another chance.
 - `src/lib/server/similar.ts`: picks "Switch to …" suggestions. Admin `backups` come first, then the same model family on another provider, then shared tags, speed and classroom. It never suggests a Busy Helper and only suggests picture-readers when a photo was sent.
@@ -181,8 +197,10 @@ helpers.json                 admin config
 src/app/                     pages (/, /chat, /compare) + API routes
 src/components/              UI (HelperCard, HelperGrid, ChatView, CompareView, study/…)
 src/lib/shared/              types + subjects (safe for browser and server)
-src/lib/server/              providers, registry, status, prompts (server only)
-src/lib/client/              hooks: helper list, localStorage store, streaming
+src/lib/server/              providers, registry, status, prompts, answer + autoPick (server only)
+src/lib/client/              hooks: helper list, localStorage store, settings, streaming
+tests/                       unit tests (npm test)
+docs/screenshots/            images for this README
 ```
 
 ## Scripts
@@ -191,3 +209,7 @@ src/lib/client/              hooks: helper list, localStorage store, streaming
 - `npm run build` / `npm start`: production
 - `npm run lint`: ESLint
 - `npm test`: unit tests (settings, Team mode, Auto-pick routing) against fake providers
+
+## License
+
+[MIT](LICENSE) © 2026 Maykel Calvo
