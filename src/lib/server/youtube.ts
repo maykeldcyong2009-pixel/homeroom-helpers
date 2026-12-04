@@ -6,6 +6,7 @@
  */
 import type { ChannelInfo, CommentItem, VideoCard, VideoDetails, VideoPage } from "@/lib/shared/youtube";
 import { formatDuration, VIDEO_TOPICS } from "@/lib/shared/youtube";
+import { durationSeconds, parseSongTitle, type Song } from "@/lib/shared/music";
 import { sharedGet, sharedPut } from "./sharedCache";
 
 export const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
@@ -161,22 +162,26 @@ export async function videoDetails(id: string): Promise<VideoDetails> {
   });
 }
 
+/** Newest uploads of a channel (2 quota units: playlistItems + videos). */
+async function channelUploads(channelId: string, max = 25): Promise<RawVideo[]> {
+  if (!/^UC[A-Za-z0-9_-]{20,}$/.test(channelId)) return [];
+  const pl = await api<{ items?: Array<{ contentDetails?: { videoId?: string } }> }>("playlistItems", {
+    part: "contentDetails",
+    playlistId: `UU${channelId.slice(2)}`,
+    maxResults: String(max),
+  });
+  return videosById((pl.items ?? []).flatMap((i) => (i.contentDetails?.videoId ? [i.contentDetails.videoId] : [])));
+}
+
 /**
  * "Up next": more videos from the same channel. That costs 2 quota units,
  * where a search would cost 100 for every video someone opens.
  */
 export async function relatedVideos(id: string): Promise<VideoCard[]> {
   const v = await videoDetails(id);
-  if (!v.channelId.startsWith("UC")) return [];
-  return cached(`related:${v.channelId}`, 6 * 3600, async () => {
-    const pl = await api<{ items?: Array<{ contentDetails?: { videoId?: string } }> }>("playlistItems", {
-      part: "contentDetails",
-      playlistId: `UU${v.channelId.slice(2)}`,
-      maxResults: "25",
-    });
-    const ids = (pl.items ?? []).flatMap((i) => (i.contentDetails?.videoId ? [i.contentDetails.videoId] : []));
-    return (await videosById(ids)).map(toCard);
-  }).then((list) => list.filter((x) => x.id !== id).slice(0, 20));
+  return cached(`related:${v.channelId}`, 6 * 3600, async () => (await channelUploads(v.channelId)).map(toCard)).then((list) =>
+    list.filter((x) => x.id !== id).slice(0, 20),
+  );
 }
 
 export async function channelPage(channelId: string, pageToken?: string): Promise<{ channel: ChannelInfo; videos: VideoPage<VideoCard> }> {
@@ -244,5 +249,67 @@ export async function videoComments(id: string, pageToken?: string): Promise<Vid
       if (e instanceof YouTubeError && e.kind !== "quota") return { items: [] };
       throw e;
     }
+  });
+}
+
+// ---------------------------------------------------------------- Music (the Music tab)
+
+const MUSIC_CATEGORY = "10";
+
+function toSong(v: RawVideo): Song {
+  const { artist, song } = parseSongTitle(v.snippet?.title ?? "", v.snippet?.channelTitle ?? "");
+  return {
+    id: v.id,
+    title: song.slice(0, 150),
+    artist: artist.slice(0, 80),
+    channelId: v.snippet?.channelId ?? "",
+    thumb: `https://i.ytimg.com/vi/${v.id}/mqdefault.jpg`,
+    duration: formatDuration(v.contentDetails?.duration),
+  };
+}
+
+/** Songs only: skip live streams and anything over 15 minutes unless `long` is allowed. */
+const songsOf = (list: RawVideo[], long = false) =>
+  list
+    .filter((v) => v.snippet?.liveBroadcastContent !== "live")
+    .map(toSong)
+    .filter((s) => long || (durationSeconds(s.duration) ?? 0) <= 15 * 60);
+
+/** The YouTube music chart (1 quota unit). */
+export async function musicTop(pageToken?: string): Promise<VideoPage<Song>> {
+  return cached(`music-top:${REGION()}:${pageToken ?? ""}`, 3 * 3600, async () => {
+    const data = await api<{ items?: RawVideo[]; nextPageToken?: string }>("videos", {
+      part: "snippet,contentDetails,statistics,status",
+      chart: "mostPopular",
+      videoCategoryId: MUSIC_CATEGORY,
+      regionCode: REGION(),
+      maxResults: "25",
+      pageToken,
+    });
+    return { items: songsOf((data.items ?? []).filter((v) => v.status?.embeddable !== false)), next: data.nextPageToken };
+  });
+}
+
+/** Search music videos (100 quota units, cached 6 hours). Long mixes are kept for study music. */
+export async function musicSearch(q: string, pageToken?: string): Promise<VideoPage<Song>> {
+  const query = q.trim().slice(0, 100);
+  return cached(`music-search:${query.toLowerCase()}:${pageToken ?? ""}`, 6 * 3600, async () => {
+    const { ids, next } = await searchIds({ q: query, videoCategoryId: MUSIC_CATEGORY, pageToken });
+    return { items: songsOf(await videosById(ids), true), next };
+  });
+}
+
+/** An artist's newest songs, from their channel (2 quota units). */
+export async function artistSongs(channelId: string): Promise<Song[]> {
+  return cached(`music-artist:${channelId}`, 6 * 3600, async () => songsOf(await channelUploads(channelId, 40)));
+}
+
+/** "Because you listened to ...": songs by similar artists (one search per artist a day, shared by everyone). */
+export async function similarSongs(artist: string): Promise<Song[]> {
+  const name = artist.trim().slice(0, 80);
+  return cached(`music-like:${name.toLowerCase()}`, 24 * 3600, async () => {
+    const { ids } = await searchIds({ q: `songs like ${name}`, videoCategoryId: MUSIC_CATEGORY, maxResults: "30" });
+    const lower = name.toLowerCase();
+    return songsOf(await videosById(ids)).filter((s) => !s.artist.toLowerCase().includes(lower));
   });
 }

@@ -10,17 +10,18 @@ import { useDirections } from "./useSwipe";
 
 const GAME = gameById("fusion")!;
 
-/** Tile look by value: violet for small numbers, through blue, to gold. */
+/** Tile look by value: dark gray for small numbers, getting lighter up to white. */
 function tileStyle(v: number): React.CSSProperties {
   const step = Math.log2(v); // 1..11+
   const colors = [
-    "#3b2470", "#4c2a91", "#5b21b6", "#6d28d9", "#7c3aed", "#9333ea",
-    "#6366f1", "#4f46e5", "#3b82f6", "#0ea5e9", "#f59e0b", "#fbbf24",
+    "#333333", "#3e3e3e", "#4a4a4a", "#575757", "#656565", "#747474",
+    "#868686", "#999999", "#adadad", "#c4c4c4", "#e0e0e0", "#ffffff",
   ];
   const c = colors[Math.min(colors.length - 1, step - 1)];
   return {
     background: `linear-gradient(145deg, ${c}, color-mix(in srgb, ${c} 70%, black))`,
-    boxShadow: step >= 6 ? `0 0 ${8 + step * 2}px ${c}` : "inset 0 1px 0 rgb(255 255 255 / 0.08)",
+    color: step >= 8 ? "#000" : "#fff",
+    boxShadow: step >= 6 ? `0 0 ${8 + step * 2}px rgb(255 255 255 / ${Math.min(0.5, step * 0.04)})` : "inset 0 1px 0 rgb(255 255 255 / 0.08)",
   };
 }
 

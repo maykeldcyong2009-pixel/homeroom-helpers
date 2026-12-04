@@ -21,7 +21,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Build real typing speed. Take a timed test or zap falling meteor words.",
     bestLabel: "WPM",
     Icon: Keyboard,
-    tint: ["#7c3aed", "#3b82f6"],
+    tint: ["#5a5a5a", "#141414"],
   },
   {
     id: "words",
@@ -29,7 +29,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Find the hidden 5-letter word in 6 guesses. Colors show how close you are.",
     bestLabel: "streak",
     Icon: ALargeSmall,
-    tint: ["#6d28d9", "#2563eb"],
+    tint: ["#4a4a4a", "#0f0f0f"],
   },
   {
     id: "fusion",
@@ -37,7 +37,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Slide the grid and fuse matching numbers. Can you reach 2048?",
     bestLabel: "points",
     Icon: Grid2x2,
-    tint: ["#9333ea", "#f59e0b"],
+    tint: ["#6a6a6a", "#1a1a1a"],
   },
   {
     id: "comet",
@@ -45,7 +45,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Steer a comet through space, collect stardust and don't cross your own tail.",
     bestLabel: "stardust",
     Icon: Orbit,
-    tint: ["#4f46e5", "#06b6d4"],
+    tint: ["#3d3d3d", "#0d0d0d"],
   },
   {
     id: "pairs",
@@ -53,7 +53,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Flip the cards and match every pair in as few moves as you can.",
     bestLabel: "moves",
     Icon: SquareStack,
-    tint: ["#a855f7", "#4f46e5"],
+    tint: ["#555555", "#121212"],
   },
   {
     id: "math",
@@ -61,7 +61,7 @@ export const GAMES: GameInfo[] = [
     blurb: "60 seconds of quick math. Every right answer adds to your score.",
     bestLabel: "correct",
     Icon: Timer,
-    tint: ["#7c3aed", "#10b981"],
+    tint: ["#626262", "#161616"],
   },
   {
     id: "forge",
@@ -69,7 +69,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Tap the star to make stardust, then build probes, moon bases and more to make it for you.",
     bestLabel: "stardust",
     Icon: Sparkles,
-    tint: ["#8b5cf6", "#3b82f6"],
+    tint: ["#4f4f4f", "#111111"],
   },
   {
     id: "tycoon",
@@ -77,7 +77,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Start with a snack cart and grow a space business empire. Hire managers to run it for you.",
     bestLabel: "earned",
     Icon: Building2,
-    tint: ["#2563eb", "#22c55e"],
+    tint: ["#5e5e5e", "#151515"],
   },
   {
     id: "cafe",
@@ -85,7 +85,7 @@ export const GAMES: GameInfo[] = [
     blurb: "Run a smoothie stand for 21 days. Read the forecast, set your price and make a profit.",
     bestLabel: "cash",
     Icon: CupSoda,
-    tint: ["#6366f1", "#f59e0b"],
+    tint: ["#454545", "#0e0e0e"],
   },
 ];
 

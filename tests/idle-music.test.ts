@@ -117,3 +117,19 @@ test("video list helpers", () => {
   assert.equal(timeAgo("2026-12-01T12:00:00Z", now), "3 days ago");
   assert.equal(timeAgo("2024-11-01T12:00:00Z", now), "2 years ago");
 });
+
+import { cleanArtist, durationSeconds, parseSongTitle } from "../src/lib/shared/music";
+
+test("song titles and artists", () => {
+  assert.equal(cleanArtist("TaylorSwiftVEVO"), "Taylor Swift");
+  assert.equal(cleanArtist("Adele - Topic"), "Adele");
+  assert.equal(cleanArtist("Bad Bunny"), "Bad Bunny");
+  assert.deepEqual(parseSongTitle("Bad Bunny - Caro (Official Video)", "Bad Bunny"), { artist: "Bad Bunny", song: "Caro" });
+  assert.deepEqual(parseSongTitle("The Weeknd - Blinding Lights (Official Audio)", "TheWeekndVEVO"), { artist: "The Weeknd", song: "Blinding Lights" });
+  assert.deepEqual(parseSongTitle("Drake - God's Plan (feat. X) [Lyrics] | Rap", "Lyrics Hub"), { artist: "Drake", song: "God's Plan (feat. X)" });
+  assert.deepEqual(parseSongTitle("Flowers", "Miley Cyrus - Topic"), { artist: "Miley Cyrus", song: "Flowers" });
+  assert.deepEqual(parseSongTitle('"Anti-Hero" Official Music Video', "TaylorSwiftVEVO").artist, "Taylor Swift");
+  assert.equal(durationSeconds("3:45"), 225);
+  assert.equal(durationSeconds("1:02:03"), 3723);
+  assert.equal(durationSeconds(undefined), undefined);
+});

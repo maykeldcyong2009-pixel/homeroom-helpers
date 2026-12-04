@@ -6,10 +6,15 @@
  *   op=video&id=ID                -> { video, related }
  *   op=channel&id=ID&page=TOKEN   -> { channel, videos }
  *   op=comments&id=ID&page=TOKEN  -> VideoPage<CommentItem>
+ *   op=music-top&page=TOKEN       -> VideoPage<Song>   (Music tab)
+ *   op=music-search&q=...         -> VideoPage<Song>
+ *   op=music-artist&id=CHANNEL    -> { items: Song[] }
+ *   op=music-like&artist=NAME     -> { items: Song[] }
  */
 import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
 import {
-  channelPage, homeFeed, relatedVideos, searchVideos, videoComments, videoDetails, YouTubeError, youtubeKey,
+  artistSongs, channelPage, homeFeed, musicSearch, musicTop, relatedVideos, searchVideos, similarSongs, videoComments,
+  videoDetails, YouTubeError, youtubeKey,
 } from "@/lib/server/youtube";
 
 export const dynamic = "force-dynamic";
@@ -21,7 +26,7 @@ export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
   const op = p.get("op") ?? "status";
   if (op === "status" || !youtubeKey()) return Response.json({ configured: !!youtubeKey() }, { status: op === "status" ? 200 : 503 });
-  if (!allowRequest(`yt:${visitorKey(req)}`, 40)) {
+  if (!allowRequest(`yt:${visitorKey(req)}`, 120)) {
     return Response.json({ error: "Slow down a little. Try again in a minute." }, { status: 429 });
   }
   const page = p.get("page") ?? undefined;
@@ -49,6 +54,21 @@ export async function GET(req: Request) {
       case "comments":
         if (!ID.test(id)) return Response.json({ error: "Bad video id." }, { status: 400 });
         return Response.json(await videoComments(id, page));
+      case "music-top":
+        return Response.json(await musicTop(page));
+      case "music-search": {
+        const q = p.get("q")?.trim() ?? "";
+        if (q.length < 2) return Response.json({ items: [] });
+        return Response.json(await musicSearch(q, page));
+      }
+      case "music-artist":
+        if (!ID.test(id)) return Response.json({ error: "Bad artist id." }, { status: 400 });
+        return Response.json({ items: await artistSongs(id) });
+      case "music-like": {
+        const artist = p.get("artist")?.trim() ?? "";
+        if (artist.length < 1 || artist.length > 80) return Response.json({ items: [] });
+        return Response.json({ items: await similarSongs(artist) });
+      }
       default:
         return Response.json({ error: "Unknown request." }, { status: 400 });
     }

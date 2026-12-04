@@ -1,5 +1,5 @@
 /**
- * The site mark: an "H" drawn as a star constellation on a violet-to-magenta
+ * The site mark: an "H" drawn as a star constellation on a white-to-silver
  * tile, with a small sparkle. The same drawing is the browser-tab icon
  * (src/app/icon.svg).
  */
@@ -11,20 +11,20 @@ export function Logo({ size = 28 }: { size?: number }) {
     <svg aria-hidden width={size} height={size} viewBox="0 0 32 32" className="shrink-0">
       <defs>
         <linearGradient id={`${id}-bg`} x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0" stopColor="#7c3aed" />
-          <stop offset="1" stopColor="#3b82f6" />
+          <stop offset="0" stopColor="#ffffff" />
+          <stop offset="1" stopColor="#bdbdbd" />
         </linearGradient>
         <radialGradient id={`${id}-glow`} cx="0.3" cy="0.2" r="0.8">
-          <stop offset="0" stopColor="#fff" stopOpacity="0.28" />
+          <stop offset="0" stopColor="#fff" stopOpacity="0.5" />
           <stop offset="1" stopColor="#fff" stopOpacity="0" />
         </radialGradient>
       </defs>
       <rect width="32" height="32" rx="8" fill={`url(#${id}-bg)`} />
       <rect width="32" height="32" rx="8" fill={`url(#${id}-glow)`} />
       {/* Constellation lines */}
-      <path d="M10 8v16M22 8v16M10 16h12" stroke="#fff" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
+      <path d="M10 8v16M22 8v16M10 16h12" stroke="#000" strokeOpacity="0.55" strokeWidth="1.3" strokeLinecap="round" />
       {/* Stars */}
-      <g fill="#fff">
+      <g fill="#000">
         <circle cx="10" cy="8" r="2.1" />
         <circle cx="10" cy="24" r="1.6" />
         <circle cx="10" cy="16" r="1.5" />

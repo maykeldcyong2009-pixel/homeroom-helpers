@@ -195,8 +195,8 @@ export function StarForge() {
                 <defs>
                   <linearGradient id="forge-star" x1="0" y1="0" x2="1" y2="1">
                     <stop offset="0" stopColor="#f5f3ff" />
-                    <stop offset="0.5" stopColor="#c4b5fd" />
-                    <stop offset="1" stopColor="#93c5fd" />
+                    <stop offset="0.5" stopColor="#e5e5e5" />
+                    <stop offset="1" stopColor="#a3a3a3" />
                   </linearGradient>
                 </defs>
                 <path d="M50 6 L61 37 L94 38 L68 58 L77 90 L50 71 L23 90 L32 58 L6 38 L39 37 Z" fill="url(#forge-star)" stroke="#fff" strokeOpacity="0.6" strokeWidth="1.5" strokeLinejoin="round" />
@@ -503,7 +503,7 @@ function ShopRow(props: { title: string; detail: string; cost: number; can: bool
       type="button"
       onClick={onClick}
       disabled={!can}
-      className={`flex items-center gap-3 rounded-xl border border-white/10 bg-[#170f2e] text-left transition enabled:hover:border-blue-400/50 enabled:hover:bg-[#1f1540] disabled:opacity-50 ${compact ? "px-3 py-2" : "px-4 py-3"}`}
+      className={`flex items-center gap-3 rounded-xl border border-white/10 bg-[#141414] text-left transition enabled:hover:border-blue-400/50 enabled:hover:bg-[#1f1540] disabled:opacity-50 ${compact ? "px-3 py-2" : "px-4 py-3"}`}
     >
       <span className="min-w-0 flex-1">
         <span className={`block font-medium text-white ${compact ? "text-sm" : ""}`}>{title}</span>

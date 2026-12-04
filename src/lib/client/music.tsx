@@ -1,33 +1,66 @@
 "use client";
 /**
- * Music: what's playing (a Spotify link) plus recently played links. Lives
- * in the root layout so the player keeps going while you move between pages.
+ * Music: what's playing, the queue, recently played and liked songs. Lives in
+ * the root layout so the player keeps going while you move between pages.
+ *
+ * A track is either a Spotify link (Spotify's own player) or a song from the
+ * Music tab (a YouTube music video in YouTube's own player).
  */
-import { createContext, useCallback, useContext, useMemo, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import type { Song } from "@/lib/shared/music";
 import { type SpotifyLink, spotifyKey } from "@/lib/shared/spotify";
 import { useStoredState } from "./store";
 
-export interface MusicItem extends SpotifyLink {
+export interface SpotifyItem extends SpotifyLink {
+  source?: "spotify"; // older saved items have no source
   title?: string;
   /** Cover art from Spotify, for the mini player. */
   thumb?: string;
   addedAt: number;
 }
+export interface SongItem extends Song {
+  source: "youtube";
+  addedAt: number;
+  /** Started by "play my last song" when the site opened: begins at low volume. */
+  quiet?: boolean;
+}
+export type MusicItem = SpotifyItem | SongItem;
 
-/** small = side panel, big = taller panel with the track list, island = minimized pill. */
+export const isSong = (t: MusicItem | null | undefined): t is SongItem => t?.source === "youtube";
+export const trackKey = (t: MusicItem) => (isSong(t) ? `yt:${t.id}` : spotifyKey(t));
+export const trackTitle = (t: MusicItem) => (isSong(t) ? t.title : t.title);
+
+/** small = side panel, big = taller panel, island = minimized pill. */
 export type PlayerView = "small" | "big" | "island";
 
 interface MusicApi {
   current: MusicItem | null;
   recent: MusicItem[];
+  liked: Song[];
+  queue: Song[];
   view: PlayerView;
+  /** Play a Spotify link. */
   play: (link: SpotifyLink) => void;
+  /** Play a song; the list it came from becomes the queue. */
+  playSong: (song: Song, list?: Song[]) => void;
+  next: () => void;
+  prev: () => void;
+  hasPrev: boolean;
   stop: () => void;
   setView: (v: PlayerView) => void;
   forget: (key: string) => void;
+  toggleLike: (song: Song) => void;
+  isLiked: (id: string) => boolean;
+  /** Play the last song quietly when the site opens (on the first tap or key press). */
+  resume: boolean;
+  setResume: (on: boolean) => void;
 }
 
+/** Volume (0-100) for the song that starts by itself when the site opens. */
+export const RESUME_VOLUME = 15;
+
 const NO_ITEMS: MusicItem[] = [];
+const NO_SONGS: Song[] = [];
 const Ctx = createContext<MusicApi | null>(null);
 
 /** Spotify's public oEmbed gives the title and cover; if it fails we just show the type. */
@@ -43,35 +76,134 @@ async function fetchInfo(link: SpotifyLink): Promise<{ title?: string; thumb?: s
   }
 }
 
+const plainSong = (s: Song): Song => ({ id: s.id, title: s.title, artist: s.artist, channelId: s.channelId, thumb: s.thumb, duration: s.duration });
+
 export function MusicProvider({ children }: { children: ReactNode }) {
   const [recent, setRecent] = useStoredState<MusicItem[]>("hh:music:recent", NO_ITEMS);
+  const [liked, setLiked] = useStoredState<Song[]>("hh:music:liked", NO_SONGS);
   const [current, setCurrent] = useState<MusicItem | null>(null);
+  const [queue, setQueue] = useState<Song[]>(NO_SONGS);
+  const [played, setPlayed] = useState<Song[]>(NO_SONGS); // for "previous"
   const [view, setView] = useState<PlayerView>("small");
+  const [resume, setResume] = useStoredState("hh:music:resume", true);
+
+  // When the site opens, play the last song quietly. Browsers only allow sound
+  // after the visitor has tapped or pressed a key, so wait for that first.
+  const live = useRef({ recent, current, resume });
+  useEffect(() => {
+    live.current = { recent, current, resume };
+  });
+  useEffect(() => {
+    const off = () => {
+      window.removeEventListener("pointerdown", go, true);
+      window.removeEventListener("keydown", go, true);
+    };
+    function go(e: Event) {
+      off();
+      const { recent: list, current: now, resume: on } = live.current;
+      // A tap that starts other music wins.
+      if (!on || now || (e.target instanceof Element && e.target.closest("[data-plays-music]"))) return;
+      const last = list.find(isSong);
+      if (last) setCurrent({ ...last, quiet: true, addedAt: Date.now() });
+    }
+    window.addEventListener("pointerdown", go, true);
+    window.addEventListener("keydown", go, true);
+    return off;
+  }, []);
+
+  const remember = useCallback((item: MusicItem) => {
+    const key = trackKey(item);
+    setRecent((prev) => [item, ...prev.filter((r) => trackKey(r) !== key)].slice(0, 40));
+  }, [setRecent]);
 
   const play = useCallback(
     (link: SpotifyLink) => {
       const key = spotifyKey(link);
-      const known = recent.find((r) => spotifyKey(r) === key);
-      const item: MusicItem = { type: link.type, id: link.id, title: known?.title, thumb: known?.thumb, addedAt: Date.now() };
+      const known = recent.find((r) => !isSong(r) && trackKey(r) === key) as SpotifyItem | undefined;
+      const item: SpotifyItem = { source: "spotify", type: link.type, id: link.id, title: known?.title, thumb: known?.thumb, addedAt: Date.now() };
       setCurrent(item);
-      setView("small");
-      setRecent((prev) => [item, ...prev.filter((r) => spotifyKey(r) !== key)].slice(0, 20));
+      setQueue(NO_SONGS);
+      setView((v) => (v === "island" ? "small" : v));
+      remember(item);
       if (!known?.title || !known?.thumb) {
         fetchInfo(link).then((info) => {
           if (!info.title && !info.thumb) return;
-          setRecent((prev) => prev.map((r) => (spotifyKey(r) === key ? { ...r, ...info } : r)));
-          setCurrent((c) => (c && spotifyKey(c) === key ? { ...c, ...info } : c));
+          setRecent((prev) => prev.map((r) => (trackKey(r) === key ? { ...r, ...info } : r)));
+          setCurrent((c) => (c && trackKey(c) === key ? { ...c, ...info } : c));
         });
       }
     },
-    [recent, setRecent],
+    [recent, remember, setRecent],
   );
 
-  const forget = useCallback((key: string) => setRecent((prev) => prev.filter((r) => spotifyKey(r) !== key)), [setRecent]);
+  const start = useCallback(
+    (song: Song, upNext: Song[]) => {
+      const item: SongItem = { ...plainSong(song), source: "youtube", addedAt: Date.now() };
+      if (isSong(current)) {
+        const was = plainSong(current);
+        setPlayed((p) => [...p.slice(-30), was]);
+      }
+      setCurrent(item);
+      setQueue(upNext.map(plainSong));
+      setView((v) => (v === "island" ? "small" : v));
+      remember(item);
+    },
+    [current, remember],
+  );
+
+  const playSong = useCallback(
+    (song: Song, list?: Song[]) => {
+      const i = list ? list.findIndex((s) => s.id === song.id) : -1;
+      start(song, i >= 0 && list ? list.slice(i + 1) : []);
+    },
+    [start],
+  );
+
+  const next = useCallback(() => {
+    const [first, ...rest] = queue;
+    if (first) return start(first, rest);
+    // Queue finished: keep going with more from the same artist.
+    if (!isSong(current) || !current.channelId) return;
+    const cur = current;
+    fetch(`/api/youtube?op=music-artist&id=${encodeURIComponent(cur.channelId)}`)
+      .then((r) => (r.ok ? r.json() : { items: [] }))
+      .then((j: { items?: Song[] }) => {
+        const heard = new Set([cur.id, ...played.map((s) => s.id)]);
+        const fresh = (j.items ?? []).filter((s) => !heard.has(s.id));
+        if (fresh.length) start(fresh[0], fresh.slice(1));
+      })
+      .catch(() => {});
+  }, [queue, current, played, start]);
+
+  const prev = useCallback(() => {
+    const last = played[played.length - 1];
+    if (!last) return;
+    setPlayed((p) => p.slice(0, -1));
+    const item: SongItem = { ...last, source: "youtube", addedAt: Date.now() };
+    setQueue((q) => (isSong(current) ? [plainSong(current), ...q] : q));
+    setCurrent(item);
+    remember(item);
+  }, [played, current, remember]);
+
+  const forget = useCallback((key: string) => setRecent((prev) => prev.filter((r) => trackKey(r) !== key)), [setRecent]);
+  const toggleLike = useCallback(
+    (song: Song) => setLiked((prev) => (prev.some((s) => s.id === song.id) ? prev.filter((s) => s.id !== song.id) : [plainSong(song), ...prev].slice(0, 500))),
+    [setLiked],
+  );
 
   const api = useMemo<MusicApi>(
-    () => ({ current, recent, view, play, stop: () => setCurrent(null), setView, forget }),
-    [current, recent, view, play, forget],
+    () => ({
+      current, recent, liked, queue, view, play, playSong, next, prev, hasPrev: played.length > 0,
+      stop: () => {
+        setCurrent(null);
+        setQueue(NO_SONGS);
+      },
+      setView, forget, toggleLike,
+      isLiked: (id: string) => liked.some((s) => s.id === id),
+      resume,
+      setResume,
+    }),
+    [current, recent, liked, queue, view, play, playSong, next, prev, played.length, forget, toggleLike, resume, setResume],
   );
   return <Ctx.Provider value={api}>{children}</Ctx.Provider>;
 }
