@@ -337,3 +337,16 @@ code, pre, kbd { font-family: var(--font-mono); }
   0%, 100% { transform: scaleY(0.3); }
   50% { transform: scaleY(1); }
 }
+
+/* While the background (stars, eyes) is being pressed, don't highlight letters. */
+html.hh-noselect,
+html.hh-noselect * {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@keyframes slide-in {
+  from { transform: translateX(-100%); }
+  to { transform: none; }
+}

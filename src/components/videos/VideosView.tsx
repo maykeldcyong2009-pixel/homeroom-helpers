@@ -347,7 +347,7 @@ function NoKeyHome() {
       {history.length > 0 && (
         <>
           <h2 className="text-lg font-semibold text-white">Watch again</h2>
-          <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+          <div className="grid grid-cols-2 gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4">
             {history.slice(0, 12).map((v) => (
               <VideoTile key={v.id} v={v} now={now} />
             ))}
@@ -367,7 +367,7 @@ function VideoGrid({ feed }: { feed: Feed }) {
   if (!feed.items.length) return <Empty title="No videos here yet" text="Try another topic or search." />;
   return (
     <>
-      <div className="grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4">
         {feed.items.map((v) => (
           <VideoTile key={v.id} v={v} now={now} />
         ))}
@@ -410,22 +410,22 @@ const meta = (v: VideoCard, now: number) =>
 
 function VideoTile({ v, now }: { v: VideoCard; now: number }) {
   return (
-    <div className="group flex flex-col gap-3">
+    <div className="group flex flex-col gap-1.5 sm:gap-3">
       <Link href={videoHref(v.id)} aria-label={v.title}>
         <Thumb v={v} />
       </Link>
       <div className="min-w-0">
-        <Link href={videoHref(v.id)} className="line-clamp-2 font-medium leading-snug text-white hover:underline" tabIndex={-1}>
+        <Link href={videoHref(v.id)} className="line-clamp-2 text-[0.8125rem] font-medium leading-snug text-white hover:underline sm:text-base" tabIndex={-1}>
           {v.title}
         </Link>
         {v.channelId ? (
-          <Link href={channelHref(v.channelId)} className="mt-1 block truncate text-sm text-ink-soft hover:text-white">
+          <Link href={channelHref(v.channelId)} className="mt-0.5 block truncate text-xs text-ink-soft hover:text-white sm:mt-1 sm:text-sm">
             {v.channel}
           </Link>
         ) : (
-          <p className="mt-1 truncate text-sm text-ink-soft">{v.channel}</p>
+          <p className="mt-0.5 truncate text-xs text-ink-soft sm:mt-1 sm:text-sm">{v.channel}</p>
         )}
-        <p className="text-sm text-ink-soft">{meta(v, now)}</p>
+        <p className="truncate text-xs text-ink-soft sm:text-sm">{meta(v, now)}</p>
       </div>
     </div>
   );
@@ -769,7 +769,7 @@ function PlaylistView({ list }: { list: string }) {
 
 function GridSkeleton() {
   return (
-    <div aria-busy="true" aria-label="Loading videos" className="grid gap-x-4 gap-y-8 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
+    <div aria-busy="true" aria-label="Loading videos" className="grid grid-cols-2 gap-x-2.5 gap-y-5 sm:gap-x-4 sm:gap-y-8 lg:grid-cols-3 2xl:grid-cols-4">
       {Array.from({ length: 8 }, (_, i) => (
         <div key={i} className="flex flex-col gap-3">
           <div className="aspect-video animate-pulse rounded-xl bg-white/[0.06]" />

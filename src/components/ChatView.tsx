@@ -1,19 +1,21 @@
 "use client";
 /**
  * The study desk: pick a Helper, ask questions, get streamed answers on
- * notebook paper. The conversation (text only) is kept in localStorage until
- * the student presses "Clear chat".
+ * notebook paper. Every conversation (text only) is saved in this browser, so
+ * the student can go back to it from "Chats". "Clear chat" deletes the open one.
  */
-import { ArrowLeftRight, ArrowUpRight, Image as ImageIcon, Sparkles, Trash2 } from "lucide-react";
+import { ArrowLeftRight, ArrowUpRight, History, Image as ImageIcon, MessageSquare, Sparkles, SquarePen, Trash2 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { pickDefaultHelper, useHelpers } from "@/lib/client/helpers-context";
+import { CHATS_KEY, chatTitle, MAX_CHATS, OLD_DESK_KEY, OPEN_CHAT_KEY, type SavedChat, storable, upsertChat } from "@/lib/client/chats";
 import { applyEvent, toApiHistory, type UiMessage } from "@/lib/client/messages";
 import { useChatSettings } from "@/lib/client/settings";
-import { newId, useIsClient } from "@/lib/client/store";
+import { newId, useIsClient, useStoredState } from "@/lib/client/store";
 import { streamChat } from "@/lib/client/streamChat";
 import { getSubject, SUBJECTS } from "@/lib/shared/subjects";
 import { AnswerBody } from "./AnswerBody";
 import { BusyNotice } from "./BusyNotice";
+import { ChatHistory } from "./ChatHistory";
 import { Composer } from "./Composer";
 import { HelperAvatar, SpeedBadge, StatusBadge, VisionBadge } from "./HelperCard";
 import { HelperPicker } from "./HelperPicker";
@@ -21,7 +23,6 @@ import { ScribbleLoader } from "./ScribbleLoader";
 import { SettingsMenu } from "./SettingsMenu";
 import { SubjectBar } from "./SubjectBar";
 
-const DESK_KEY = "hh:desk";
 const HELPER_KEY = "hh:helper";
 const SUBJECT_KEY = "hh:subject";
 
@@ -41,6 +42,36 @@ function save(key: string, value: unknown) {
   }
 }
 
+const NO_CHATS: SavedChat[] = [];
+const reopen = (ms: UiMessage[]) => ms.map((m) => (m.status === "streaming" ? { ...m, status: "stopped" as const } : m));
+
+/**
+ * Which chat to show when the desk opens: the one left open last time, or a
+ * fresh one when arriving from a subject or Helper link. Also moves the single
+ * conversation older versions saved into the chat list.
+ */
+function openingChat(fresh: boolean): { id: string; messages: UiMessage[]; subject?: string } {
+  const chats = load<SavedChat[]>(CHATS_KEY, []);
+  const old = load<UiMessage[]>(OLD_DESK_KEY, []);
+  if (old.length) {
+    const id = newId();
+    const moved: SavedChat = { id, title: chatTitle(old), subject: load(SUBJECT_KEY, ""), updatedAt: Date.now(), messages: storable(old) };
+    save(CHATS_KEY, [moved, ...chats].slice(0, MAX_CHATS));
+    save(OPEN_CHAT_KEY, id);
+    try {
+      localStorage.removeItem(OLD_DESK_KEY);
+    } catch {
+      /* ignore */
+    }
+    if (!fresh) return { id, messages: reopen(moved.messages) };
+  }
+  if (!fresh) {
+    const last = chats.find((c) => c.id === load<string>(OPEN_CHAT_KEY, ""));
+    if (last) return { id: last.id, messages: reopen(last.messages), subject: last.subject };
+  }
+  return { id: newId(), messages: [] };
+}
+
 interface Props {
   initialHelperId?: string;
   initialSubject?: string;
@@ -55,13 +86,17 @@ export function ChatView(props: Props) {
 
 function ChatDesk({ initialHelperId, initialSubject }: Props) {
   const { data, byId, markBusyLocally, refresh } = useHelpers();
+  const [opening] = useState(() => openingChat(!!(initialHelperId || initialSubject)));
+  const [chatId, setChatId] = useState(opening.id);
+  const [chats, setChats] = useStoredState<SavedChat[]>(CHATS_KEY, NO_CHATS);
+  const [historyOpen, setHistoryOpen] = useState(false);
   const [helperId, setHelperId] = useState<string | null>(() => initialHelperId ?? load<string | null>(HELPER_KEY, null));
-  const [subject, setSubject] = useState<string>(() => initialSubject ?? load(SUBJECT_KEY, ""));
-  const [messages, setMessages] = useState<UiMessage[]>(() =>
-    load<UiMessage[]>(DESK_KEY, []).map((m) => (m.status === "streaming" ? { ...m, status: "stopped" } : m)),
-  );
+  const [subject, setSubject] = useState<string>(() => initialSubject ?? opening.subject ?? load(SUBJECT_KEY, ""));
+  const [messages, setMessages] = useState<UiMessage[]>(opening.messages);
   const [draft, setDraft] = useState("");
   const [pickerOpen, setPickerOpen] = useState(false);
+  /** The open chat changed and should be saved once no answer is streaming. */
+  const dirty = useRef(false);
   const [settings, setSetting] = useChatSettings();
   const auto = settings.auto;
   const abortRef = useRef<AbortController | null>(null);
@@ -74,16 +109,19 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
     byId(helperId) ?? (data?.helpers.length ? pickDefaultHelper(data.helpers, { tags: subjectInfo?.preferTags }) : undefined);
   const streaming = messages.some((m) => m.status === "streaming");
 
-  // Persist the desk (without pictures, which are big) whenever a reply finishes.
+  // Save the open chat (without pictures, which are big) whenever a reply
+  // finishes. Picture notes are kept, so follow-up questions about a photo
+  // still work later.
+  const saveChat = useCallback(
+    (ms: UiMessage[]) => setChats((list) => upsertChat(list, { id: chatId, title: chatTitle(ms), subject, updatedAt: Date.now(), messages: storable(ms) })),
+    [chatId, subject, setChats],
+  );
   useEffect(() => {
-    // Picture notes are kept, so follow-up questions about a photo still work after a reload.
-    if (!streaming) {
-      save(
-        DESK_KEY,
-        messages.map((m) => ({ ...m, images: undefined, pictureCount: m.images?.length || m.pictureCount, statusText: undefined })),
-      );
-    }
-  }, [messages, streaming]);
+    if (streaming || !dirty.current) return;
+    dirty.current = false;
+    saveChat(messages);
+  }, [messages, streaming, saveChat]);
+  useEffect(() => save(OPEN_CHAT_KEY, chatId), [chatId]);
   useEffect(() => save(HELPER_KEY, helperId), [helperId]);
   useEffect(() => save(SUBJECT_KEY, subject), [subject]);
 
@@ -102,6 +140,7 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
     async (history: UiMessage[], hid: string | null) => {
       const pinned = hid !== null;
       const asst: UiMessage = { id: newId(), role: "assistant", content: "", helperId: hid ?? undefined, status: "streaming" };
+      dirty.current = true;
       setMessages([...history, asst]);
       stickToBottom.current = true;
       const ctrl = new AbortController();
@@ -148,10 +187,37 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
   };
 
   const stop = () => abortRef.current?.abort();
-  const clearDesk = () => {
+
+  /** Leave the open chat (saving it first if it changed) and show another one. */
+  const switchTo = (id: string, ms: UiMessage[], chatSubject?: string) => {
+    if (dirty.current || streaming) saveChat(messages);
+    dirty.current = false;
     stop();
-    setMessages([]);
+    setChatId(id);
+    setMessages(ms);
+    setDraft("");
+    if (chatSubject !== undefined) setSubject(chatSubject);
+    stickToBottom.current = true;
   };
+  const newChat = () => switchTo(newId(), []);
+  const openChat = (c: SavedChat) => c.id !== chatId && switchTo(c.id, reopen(c.messages), c.subject);
+  const deleteChat = (id: string) => {
+    setChats((list) => list.filter((c) => c.id !== id));
+    if (id === chatId) {
+      dirty.current = false;
+      stop();
+      setChatId(newId());
+      setMessages([]);
+    }
+  };
+  /** "Clear chat": delete the open conversation and start fresh. */
+  const clearDesk = () => deleteChat(chatId);
+  const deleteAll = () => {
+    setChats(NO_CHATS);
+    deleteChat(chatId);
+  };
+  const closeHistory = useCallback(() => setHistoryOpen(false), []);
+  const recentChats = chats.filter((c) => c.id !== chatId).slice(0, 3);
 
   const starters = subjectInfo ? subjectInfo.starters : SUBJECTS.map((s) => s.starters[0]);
 
@@ -159,6 +225,15 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
     <div className="mx-auto flex h-[calc(100dvh-4rem)] w-full max-w-4xl flex-col gap-3 px-3 pt-3 pb-3 sm:px-5">
       {/* Helper + desk controls */}
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => setHistoryOpen(true)}
+          className="btn btn-ghost h-14 shrink-0 flex-col gap-0.5 px-2.5 text-[11px] sm:flex-row sm:gap-2 sm:px-3 sm:text-sm"
+          aria-label={`Your chats (${chats.length})`}
+          title="Your chats"
+        >
+          <History aria-hidden size={17} strokeWidth={1.75} /> <span aria-hidden>Chats</span>
+        </button>
         <button
           type="button"
           onClick={() => setPickerOpen(true)}
@@ -192,7 +267,10 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
           )}
           <span className="hidden shrink-0 items-center gap-1 rounded-lg border border-white/10 px-3 py-1.5 text-sm font-medium text-ink-soft sm:inline-flex"><ArrowLeftRight aria-hidden size={14} /> Switch</span>
         </button>
-        <button type="button" onClick={clearDesk} className="btn btn-ghost h-14 shrink-0 px-3" disabled={!messages.length}>
+        <button type="button" onClick={newChat} className="btn btn-ghost hidden h-14 shrink-0 px-3 sm:inline-flex" disabled={!messages.length} title="Start a new chat (this one stays saved)">
+          <SquarePen aria-hidden size={17} strokeWidth={1.75} /> New chat
+        </button>
+        <button type="button" onClick={clearDesk} className="btn btn-ghost h-14 shrink-0 px-3" disabled={!messages.length} title="Delete this chat">
           <Trash2 aria-hidden size={17} strokeWidth={1.75} /> <span className="hidden sm:inline">Clear chat</span>
           <span className="sr-only sm:hidden">Clear chat</span>
         </button>
@@ -248,6 +326,29 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
                 </button>
               ))}
             </div>
+            {recentChats.length > 0 && (
+              <>
+                <p className="mt-2 text-sm font-medium text-ink-soft">Pick up where you left off</p>
+                <div className="flex flex-col gap-2">
+                  {recentChats.map((c) => (
+                    <button
+                      key={c.id}
+                      type="button"
+                      onClick={() => openChat(c)}
+                      className="flex min-h-11 items-center gap-3 rounded-xl border border-white/10 bg-white/5 px-4 py-2 text-left text-sm hover:border-white/25 hover:bg-white/10"
+                    >
+                      <MessageSquare aria-hidden size={15} className="shrink-0 text-ink-soft" />
+                      <span className="min-w-0 flex-1 truncate">{c.title}</span>
+                    </button>
+                  ))}
+                  {chats.length > recentChats.length + 1 && (
+                    <button type="button" onClick={() => setHistoryOpen(true)} className="w-fit px-1 text-sm text-ink-soft underline-offset-4 hover:text-white hover:underline">
+                      See all {chats.length} chats
+                    </button>
+                  )}
+                </div>
+              </>
+            )}
           </div>
         ) : (
           <ol className="flex flex-col gap-6">
@@ -296,6 +397,18 @@ function ChatDesk({ initialHelperId, initialSubject }: Props) {
         placeholder={auto ? "Ask anything…" : helper ? `Ask ${helper.nickname} anything…` : "Pick a Helper to start"}
       />
       <p className="-mt-1 text-center text-xs text-ink-soft">Helpers can make mistakes. Double-check important facts.</p>
+
+      <ChatHistory
+        key={historyOpen ? "open" : "closed"}
+        open={historyOpen}
+        onClose={closeHistory}
+        chats={chats}
+        openId={chatId}
+        onOpen={openChat}
+        onNew={newChat}
+        onDelete={deleteChat}
+        onDeleteAll={deleteAll}
+      />
 
       <HelperPicker
         open={pickerOpen}

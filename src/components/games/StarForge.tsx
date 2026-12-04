@@ -169,7 +169,7 @@ export function StarForge() {
       <div className="grid gap-5 md:grid-cols-[1fr_1.15fr]">
         {/* Left: the star */}
         <div className="flex flex-col gap-3">
-          <div className="notebook relative flex min-h-80 flex-col items-center justify-center overflow-hidden rounded-2xl border p-6">
+          <div className="notebook relative flex min-h-64 flex-col items-center justify-center overflow-hidden rounded-2xl border p-4 sm:min-h-80 sm:p-6">
             {buffs.length > 0 && (
               <div className="absolute top-3 left-3 flex flex-col gap-1">
                 {buffs.map((b) => (
@@ -189,7 +189,7 @@ export function StarForge() {
                 }
               }}
               aria-label={`Tap the star for ${formatNum(tapValue)} stardust`}
-              className="relative size-56 touch-manipulation rounded-full transition duration-100 select-none active:scale-[0.93] sm:size-64"
+              className="relative size-48 touch-manipulation rounded-full transition duration-100 select-none active:scale-[0.93] sm:size-64"
             >
               <ForgeStar orbiters={Object.values(s.owned).filter((n) => (n ?? 0) > 0).length} boosted={buffs.length > 0} />
               {pops.map((p) => (

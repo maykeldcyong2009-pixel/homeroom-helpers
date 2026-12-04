@@ -536,6 +536,11 @@ export function StarField() {
       // Only on empty space, not when pressing buttons, links or text boxes.
       const el = e.target as Element | null;
       if (el?.closest("a,button,input,textarea,select,label,summary,[role=dialog],.answer,section,iframe")) return;
+      // Pressing on words still selects them (so text can be copied), but
+      // playing with the background never highlights letters by accident.
+      if (el && hasOwnText(el)) return;
+      document.documentElement.classList.add("hh-noselect");
+      window.getSelection()?.removeAllRanges();
       const x = e.clientX;
       const y = e.clientY;
       pointer.x = x;
@@ -566,6 +571,7 @@ export function StarField() {
     };
     const onUp = (e: PointerEvent) => {
       pointer.down = false;
+      document.documentElement.classList.remove("hh-noselect");
       // A finger lifting off the screen shouldn't leave a "pointer" behind.
       if (e.pointerType !== "mouse") onLeave();
     };
@@ -603,8 +609,15 @@ export function StarField() {
       window.removeEventListener("pointercancel", onUp);
       document.documentElement.removeEventListener("pointerleave", onLeave);
       document.removeEventListener("visibilitychange", onVisibility);
+      document.documentElement.classList.remove("hh-noselect");
     };
   }, []);
 
   return <canvas ref={ref} aria-hidden className="pointer-events-none fixed inset-0 -z-10 h-full w-full" />;
+}
+
+/** True when the element itself holds words (not just other elements). */
+function hasOwnText(el: Element) {
+  for (const n of el.childNodes) if (n.nodeType === Node.TEXT_NODE && n.textContent?.trim()) return true;
+  return false;
 }

@@ -58,7 +58,7 @@ export function ForgeStar({ orbiters, boosted }: { orbiters: number; boosted: bo
       onPointerMove={onMove}
       onPointerLeave={onLeave}
       onPointerDown={onDown}
-      className="pointer-events-auto relative size-full [--rx:0deg] [--ry:0deg]"
+      className="pointer-events-auto relative size-full touch-manipulation select-none [-webkit-touch-callout:none] [--rx:0deg] [--ry:0deg]"
       style={{ perspective: "700px" }}
     >
       {/* Soft halo that breathes */}

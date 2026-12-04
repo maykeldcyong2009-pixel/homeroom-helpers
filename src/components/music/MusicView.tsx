@@ -241,7 +241,7 @@ function JumpBackIn({ items }: { items: MusicItem[] }) {
   const songs = items.filter(isSong);
   return (
     <section aria-labelledby="jump-title" className="flex flex-col gap-3">
-      <h2 id="jump-title" className="text-xl font-semibold text-white">Jump back in</h2>
+      <h2 id="jump-title" className="text-lg font-semibold text-white sm:text-xl">Jump back in</h2>
       <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
         {items.map((r) => {
           const playing = current && trackKey(current) === trackKey(r);
@@ -288,7 +288,7 @@ function SongRowFetch({ title, params, href }: { title: string; params: Record<s
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">{title}</h2>
+        <h2 className="text-lg font-semibold text-white sm:text-xl">{title}</h2>
         {href && (
           <Link href={href} className="shrink-0 text-sm font-medium text-ink-soft hover:text-white hover:underline">
             Show all
@@ -316,7 +316,7 @@ function SongPage({ title, params, numbered, limit, moreHref }: { title: string;
   return (
     <section className="flex flex-col gap-3">
       <div className="flex items-end justify-between gap-3">
-        <h2 className="text-xl font-semibold text-white">{title}</h2>
+        <h2 className="text-lg font-semibold text-white sm:text-xl">{title}</h2>
         {moreHref && feed.items.length > 0 && (
           <Link href={moreHref} className="shrink-0 text-sm font-medium text-ink-soft hover:text-white hover:underline">
             Show all
@@ -384,7 +384,7 @@ function ArtistView({ id, name }: { id: string; name: string }) {
         </div>
       </div>
       <section className="flex flex-col gap-3">
-        <h2 className="text-xl font-semibold text-white">Latest songs</h2>
+        <h2 className="text-lg font-semibold text-white sm:text-xl">Latest songs</h2>
         {error ? <ErrorBox message={error} /> : songs ? songs.length ? <SongList songs={songs} /> : <p className="text-sm text-ink-soft">No songs found for this artist.</p> : <ListSkeleton />}
       </section>
       {artist !== "Artist" && <SongRowFetch title="Fans also like" params={{ op: "music-like", artist, id }} />}
@@ -477,7 +477,7 @@ function SongCard({ song, list }: { song: Song; list: Song[] }) {
   const { current, playSong } = useMusic();
   const playing = isSong(current) && current.id === song.id;
   return (
-    <div className="group w-36 shrink-0 sm:w-40">
+    <div className="group w-32 shrink-0 sm:w-40">
       <button data-plays-music onClick={() => playSong(song, list)} className="relative block w-full overflow-hidden rounded-lg" aria-label={`Play ${song.title} by ${song.artist}`}>
         {/* eslint-disable-next-line @next/next/no-img-element */}
         <img src={song.thumb} alt="" loading="lazy" className="aspect-square w-full object-cover transition duration-300 group-hover:scale-105" />
@@ -597,7 +597,7 @@ function ResumeSetting() {
       <span aria-hidden className="relative mt-0.5 h-5 w-9 shrink-0 rounded-full bg-white/20 transition peer-checked:bg-blue-500 peer-focus-visible:ring-2 peer-focus-visible:ring-blue-300 after:absolute after:top-0.5 after:left-0.5 after:size-4 after:rounded-full after:bg-white after:transition peer-checked:after:translate-x-4" />
       <span>
         <span className="block font-medium text-white">Play my last song when I open the site</span>
-        <span className="text-ink-soft">It starts quietly the first time you tap or press a key (browsers don&apos;t allow sound before that). Works for songs from this tab, not Spotify links.</span>
+        <span className="text-ink-soft">It plays right away at a low volume in the small player. If your browser blocks sound until you tap, it plays muted and the sound comes on with your first tap or key press. Works for songs from this tab, not Spotify links.</span>
       </span>
     </label>
   );

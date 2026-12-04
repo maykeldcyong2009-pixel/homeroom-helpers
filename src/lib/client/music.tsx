@@ -51,7 +51,7 @@ interface MusicApi {
   forget: (key: string) => void;
   toggleLike: (song: Song) => void;
   isLiked: (id: string) => boolean;
-  /** Play the last song quietly when the site opens (on the first tap or key press). */
+  /** Start the last song at a low volume when the site opens (muted until a tap if the browser blocks sound). */
   resume: boolean;
   setResume: (on: boolean) => void;
 }
@@ -87,29 +87,31 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const [view, setView] = useState<PlayerView>("small");
   const [resume, setResume] = useStoredState("hh:music:resume", true);
 
-  // When the site opens, play the last song quietly. Browsers only allow sound
-  // after the visitor has tapped or pressed a key, so wait for that first.
-  const live = useRef({ recent, current, resume });
+  // When the site opens, start the last song right away in the small window,
+  // at a low volume. If the browser blocks sound before a tap, the player
+  // keeps it muted until the first tap or key press (see MusicDock).
+  const resumeTried = useRef(false);
   useEffect(() => {
-    live.current = { recent, current, resume };
-  });
-  useEffect(() => {
-    const off = () => {
-      window.removeEventListener("pointerdown", go, true);
-      window.removeEventListener("keydown", go, true);
-    };
-    function go(e: Event) {
-      off();
-      const { recent: list, current: now, resume: on } = live.current;
-      // A tap that starts other music wins.
-      if (!on || now || (e.target instanceof Element && e.target.closest("[data-plays-music]"))) return;
-      const last = list.find(isSong);
-      if (last) setCurrent({ ...last, quiet: true, addedAt: Date.now() });
+    if (resumeTried.current) return;
+    if (current) {
+      resumeTried.current = true;
+      return;
     }
-    window.addEventListener("pointerdown", go, true);
-    window.addEventListener("keydown", go, true);
-    return off;
-  }, []);
+    // Only right after the site opens, not when the setting is switched on later.
+    if (performance.now() > 8000) {
+      resumeTried.current = true;
+      return;
+    }
+    const last = recent.find(isSong);
+    if (!resume || !last) return;
+    // Wait a moment so saved settings have loaded.
+    const t = window.setTimeout(() => {
+      resumeTried.current = true;
+      setCurrent((c) => c ?? { ...last, quiet: true, addedAt: Date.now() });
+      setView("island");
+    }, 300);
+    return () => window.clearTimeout(t);
+  }, [recent, resume, current]);
 
   const remember = useCallback((item: MusicItem) => {
     const key = trackKey(item);
