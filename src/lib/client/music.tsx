@@ -61,6 +61,9 @@ export const RESUME_VOLUME = 15;
 
 const NO_ITEMS: MusicItem[] = [];
 const NO_SONGS: Song[] = [];
+/** Song id -> its audio version (null: none exists). Saved on this device so each song is checked once. */
+type AudioMap = Record<string, Song | null>;
+const NO_MAP: AudioMap = {};
 const Ctx = createContext<MusicApi | null>(null);
 
 /** Spotify's public oEmbed gives the title and cover; if it fails we just show the type. */
@@ -86,6 +89,42 @@ export function MusicProvider({ children }: { children: ReactNode }) {
   const [played, setPlayed] = useState<Song[]>(NO_SONGS); // for "previous"
   const [view, setView] = useState<PlayerView>("small");
   const [resume, setResume] = useStoredState("hh:music:resume", true);
+  const [audioMap, setAudioMap] = useStoredState<AudioMap>("hh:music:audio", NO_MAP);
+  const live = useRef({ audioMap, current });
+  useEffect(() => {
+    live.current = { audioMap, current };
+  });
+
+  /**
+   * Play songs without their music video: swap a song for its audio version
+   * (YouTube's "album cover" upload). Songs saved before the Music tab went
+   * audio only get fixed in Liked songs and Jump back in too.
+   */
+  const toAudio = useCallback(
+    async (song: Song): Promise<Song> => {
+      const known = live.current.audioMap[song.id];
+      if (known !== undefined) return known ?? song;
+      try {
+        const r = await fetch(`/api/youtube?op=music-audio&id=${encodeURIComponent(song.id)}`);
+        if (!r.ok) return song; // browsing not set up or out of quota: play it as it is
+        const found = ((await r.json()) as { song?: Song | null }).song ?? null;
+        const audio = found ? plainSong(found) : null;
+        setAudioMap((m) => {
+          const keys = Object.keys(m);
+          const kept = keys.length > 600 ? Object.fromEntries(keys.slice(-400).map((k) => [k, m[k]])) : m;
+          return { ...kept, [song.id]: audio, ...(audio ? { [audio.id]: audio } : {}) };
+        });
+        if (audio && audio.id !== song.id) {
+          setLiked((prev) => (prev.some((x) => x.id === song.id) ? prev.filter((x) => x.id !== audio.id).map((x) => (x.id === song.id ? audio : x)) : prev));
+          setRecent((prev) => prev.filter((x) => !(isSong(x) && x.id === audio.id)).map((x) => (isSong(x) && x.id === song.id ? { ...x, ...audio } : x)));
+        }
+        return audio ?? song;
+      } catch {
+        return song;
+      }
+    },
+    [setAudioMap, setLiked, setRecent],
+  );
 
   // When the site opens, start the last song right away in the small window,
   // at a low volume. If the browser blocks sound before a tap, the player
@@ -107,11 +146,14 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     // Wait a moment so saved settings have loaded.
     const t = window.setTimeout(() => {
       resumeTried.current = true;
-      setCurrent((c) => c ?? { ...last, quiet: true, addedAt: Date.now() });
-      setView("island");
+      void toAudio(last).then((song) => {
+        if (live.current.current) return; // something else started meanwhile
+        setCurrent({ ...plainSong(song), source: "youtube", quiet: true, addedAt: Date.now() });
+        setView("island");
+      });
     }, 300);
     return () => window.clearTimeout(t);
-  }, [recent, resume, current]);
+  }, [recent, resume, current, toAudio]);
 
   const remember = useCallback((item: MusicItem) => {
     const key = trackKey(item);
@@ -138,19 +180,25 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     [recent, remember, setRecent],
   );
 
+  const startToken = useRef(0);
   const start = useCallback(
-    (song: Song, upNext: Song[]) => {
-      const item: SongItem = { ...plainSong(song), source: "youtube", addedAt: Date.now() };
-      if (isSong(current)) {
-        const was = plainSong(current);
-        setPlayed((p) => [...p.slice(-30), was]);
-      }
-      setCurrent(item);
-      setQueue(upNext.map(plainSong));
-      setView((v) => (v === "island" ? "small" : v));
-      remember(item);
+    (picked: Song, upNext: Song[]) => {
+      const n = ++startToken.current;
+      void toAudio(picked).then((song) => {
+        if (n !== startToken.current) return; // another song was picked meanwhile
+        const item: SongItem = { ...plainSong(song), source: "youtube", addedAt: Date.now() };
+        const now = live.current.current;
+        if (isSong(now)) {
+          const was = plainSong(now);
+          setPlayed((p) => [...p.slice(-30), was]);
+        }
+        setCurrent(item);
+        setQueue(upNext.map(plainSong));
+        setView((v) => (v === "island" ? "small" : v));
+        remember(item);
+      });
     },
-    [current, remember],
+    [toAudio, remember],
   );
 
   const playSong = useCallback(

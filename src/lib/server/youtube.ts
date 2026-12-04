@@ -429,3 +429,30 @@ async function peerSongs(peers: string[], name: string): Promise<Song[]> {
     return n < 2;
   });
 }
+
+const norm = (s: string) => s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9 ]/g, "").replace(/\s+/g, " ").trim();
+
+/**
+ * The audio version of a song. Songs saved before the Music tab went audio
+ * only (Liked songs, Jump back in) can be music videos: those are swapped for
+ * YouTube's automatic "album cover" upload of the same song. Checking a song
+ * costs 1 quota unit, finding its audio version 100; both are cached a month.
+ * `song` is null when no audio version exists.
+ */
+export async function audioVersion(id: string): Promise<{ song: Song | null }> {
+  return cached(`audio-of2:${id}`, 30 * 86400, async () => {
+    const [v] = await videosById([id]);
+    if (!v) return { song: null };
+    if (audioOnly(v)) return { song: songsOf([v], true)[0] ?? toSong(v) };
+    const parsed = parseSongTitle(v.snippet?.title ?? "", v.snippet?.channelTitle ?? "");
+    const main = parsed.artist.split(",")[0].trim();
+    // Just the song name: "Despacito ft. Daddy Yankee (Remix)" -> "Despacito".
+    const song = parsed.song.replace(/\s*[([].*$/, "").split(/\s+(?:ft\.?|feat\.?|featuring|with|x)\s+/i)[0].trim() || parsed.song;
+    const { list } = await audioSearch(`"${song.replace(/"/g, "").slice(0, 60)}" "${main.replace(/"/g, "")}"`, { max: 10 });
+    const t = norm(song);
+    const a = norm(main).split(" ")[0] ?? "";
+    const found = songsOf(list, true);
+    const match = found.find((x) => norm(x.title).startsWith(t) && (!a || norm(x.artist).includes(a))) ?? found.find((x) => norm(x.title).startsWith(t));
+    return { song: match ?? null };
+  });
+}

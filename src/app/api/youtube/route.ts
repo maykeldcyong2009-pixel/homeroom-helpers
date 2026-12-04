@@ -9,12 +9,13 @@
  *   op=music-top&page=TOKEN       -> VideoPage<Song>   (Music tab)
  *   op=music-search&q=...         -> VideoPage<Song>
  *   op=music-genre&g=GENRE_ID     -> VideoPage<Song>
+ *   op=music-audio&id=VIDEO       -> { song: Song | null }  (the audio version of a song)
  *   op=music-artist&id=CHANNEL&n=NAME -> { items: Song[] }
  *   op=music-like&artist=NAME&id=CHANNEL -> { items: Song[] }
  */
 import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
 import {
-  artistSongs, channelPage, homeFeed, musicSearch, musicTop, musicGenre, relatedVideos, searchVideos, similarSongs, videoComments,
+  artistSongs, audioVersion, channelPage, homeFeed, musicSearch, musicTop, musicGenre, relatedVideos, searchVideos, similarSongs, videoComments,
   videoDetails, YouTubeError, youtubeKey,
 } from "@/lib/server/youtube";
 
@@ -55,6 +56,9 @@ export async function GET(req: Request) {
       case "comments":
         if (!ID.test(id)) return Response.json({ error: "Bad video id." }, { status: 400 });
         return Response.json(await videoComments(id, page));
+      case "music-audio":
+        if (!ID.test(id)) return Response.json({ error: "Bad song id." }, { status: 400 });
+        return Response.json(await audioVersion(id));
       case "music-genre":
         return Response.json(await musicGenre((p.get("g") ?? "").slice(0, 20), page));
       case "music-top":
