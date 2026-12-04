@@ -13,7 +13,7 @@
  * player itself) with the song name and controls, and keeps playing.
  */
 import {
-  ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Heart, Maximize2, Minimize2, Music, Pause, Play, SkipBack, SkipForward, X,
+  ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Heart, Maximize2, Minimize2, Music, Pause, Play, SkipBack, SkipForward, Volume1, Volume2, VolumeX, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isSong, type MusicItem, RESUME_VOLUME, useMusic } from "@/lib/client/music";
@@ -302,13 +302,17 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
   const { current, view, setView, stop, queue, next, prev, hasPrev, playSong, toggleLike, isLiked } = useMusic();
   const frame = useRef<HTMLIFrameElement>(null);
   const [playing, setPlaying] = useState(true);
+  // Our own seek bar and volume (YouTube's controls are switched off).
+  const [time, setTime] = useState({ at: 0, len: 0 });
+  const [volume, setVolume] = useState<{ level: number; muted: boolean } | null>(null);
+  const seeking = useRef(false);
   const quiet = isSong(current) && !!current.quiet;
   const ready = useRef(false); // the player has answered
   const tapped = useRef(false); // the visitor has tapped or pressed a key since the song started
   const quietDone = useRef(false);
   const state = useRef<{ playing?: number; muted?: boolean }>({});
 
-  const command = useCallback((func: "playVideo" | "pauseVideo" | "setVolume" | "unMute" | "mute", args: unknown[] = []) => {
+  const command = useCallback((func: "playVideo" | "pauseVideo" | "setVolume" | "unMute" | "mute" | "seekTo", args: unknown[] = []) => {
     frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "command", func, args }), "*");
   }, []);
 
@@ -362,7 +366,7 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
   useEffect(() => {
     const onMsg = (e: MessageEvent) => {
       if (!/^https:\/\/www\.youtube(-nocookie)?\.com$/.test(e.origin) || e.source !== frame.current?.contentWindow) return;
-      let d: { event?: string; info?: number | { playerState?: number; muted?: boolean } } = {};
+      let d: { event?: string; info?: number | { playerState?: number; muted?: boolean; currentTime?: number; duration?: number; volume?: number } } = {};
       try {
         d = typeof e.data === "string" ? JSON.parse(e.data) : e.data;
       } catch {
@@ -373,6 +377,13 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
       if (d.event === "infoDelivery" && d.info && typeof d.info === "object") {
         if (typeof d.info.playerState === "number") state.current.playing = d.info.playerState;
         if (typeof d.info.muted === "boolean") state.current.muted = d.info.muted;
+        const { currentTime: at, duration: len, volume: level, muted } = d.info;
+        if (!seeking.current && (typeof at === "number" || typeof len === "number")) {
+          setTime((t) => ({ at: typeof at === "number" ? at : t.at, len: typeof len === "number" && len > 0 ? len : t.len }));
+        }
+        if (typeof level === "number" || typeof muted === "boolean") {
+          setVolume((v) => ({ level: typeof level === "number" ? level : (v?.level ?? 100), muted: typeof muted === "boolean" ? muted : (v?.muted ?? false) }));
+        }
       }
       const now = state.current.playing;
       if (now !== was && (now === 1 || now === 2)) setPlaying(now === 1);
@@ -408,14 +419,38 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
         <iframe
           ref={frame}
           title={`Now playing: ${current.title} by ${current.artist}`}
-          src={`https://www.youtube-nocookie.com/embed/${current.id}?autoplay=1${quiet ? "&mute=1" : ""}&enablejsapi=1&playsinline=1&rel=0&modestbranding=1&origin=${encodeURIComponent(origin)}`}
+          src={`https://www.youtube-nocookie.com/embed/${current.id}?autoplay=1${quiet ? "&mute=1" : ""}&enablejsapi=1&playsinline=1&controls=0&disablekb=1&fs=0&iv_load_policy=3&rel=0&modestbranding=1&origin=${encodeURIComponent(origin)}`}
           onLoad={() => frame.current?.contentWindow?.postMessage(JSON.stringify({ event: "listening", id: 1, channel: "widget" }), "*")}
           className="size-full"
           style={{ border: 0, display: "block" }}
           allow="autoplay; encrypted-media; picture-in-picture; fullscreen"
         />
       </div>
-      <div className={`flex items-center gap-1 px-1 pt-1.5 ${mini ? "hidden" : ""}`}>
+      {!mini && (
+        <div className="flex items-center gap-2 px-1 pt-2 text-[11px] text-ink-soft tabular-nums">
+          <span className="w-9 text-right">{clock(time.at)}</span>
+          <input
+            type="range"
+            min={0}
+            max={Math.max(1, Math.round(time.len))}
+            step={1}
+            value={Math.min(Math.round(time.at), Math.round(time.len) || 1)}
+            onPointerDown={() => (seeking.current = true)}
+            onChange={(e) => {
+              const at = Number(e.target.value);
+              setTime((t) => ({ ...t, at }));
+              command("seekTo", [at, true]);
+            }}
+            onPointerUp={() => (seeking.current = false)}
+            onKeyUp={() => (seeking.current = false)}
+            className="h-1 min-w-0 flex-1 cursor-pointer accent-white"
+            aria-label="Song position"
+            aria-valuetext={`${clock(time.at)} of ${clock(time.len)}`}
+          />
+          <span className="w-9">{time.len ? clock(time.len) : "-:--"}</span>
+        </div>
+      )}
+      <div className={`flex items-center gap-1 px-1 pt-1 ${mini ? "hidden" : ""}`}>
         <button type="button" className={ctl} onClick={prev} disabled={!hasPrev} aria-label="Previous song">
           <SkipBack aria-hidden size={18} />
         </button>
@@ -426,6 +461,36 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
           <SkipForward aria-hidden size={18} />
         </button>
         <span className="min-w-0 flex-1 truncate px-1 text-xs text-ink-soft">{queue[0] ? `Next: ${queue[0].title}` : "Then: more from this artist"}</span>
+        {volume && (
+          // Phones use their own volume buttons, so this shows on bigger screens only.
+          <span className="hidden items-center gap-1 sm:flex">
+            <button
+              type="button"
+              className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-white"
+              onClick={() => {
+                command(volume.muted ? "unMute" : "mute");
+                setVolume({ ...volume, muted: !volume.muted });
+              }}
+              aria-label={volume.muted ? "Unmute" : "Mute"}
+            >
+              {volume.muted || volume.level === 0 ? <VolumeX aria-hidden size={16} /> : volume.level < 50 ? <Volume1 aria-hidden size={16} /> : <Volume2 aria-hidden size={16} />}
+            </button>
+            <input
+              type="range"
+              min={0}
+              max={100}
+              value={volume.muted ? 0 : volume.level}
+              onChange={(e) => {
+                const level = Number(e.target.value);
+                command("setVolume", [level]);
+                if (volume.muted) command("unMute");
+                setVolume({ level, muted: false });
+              }}
+              className="h-1 w-16 cursor-pointer accent-white"
+              aria-label="Volume"
+            />
+          </span>
+        )}
         <button type="button" className={ctl} onClick={() => toggleLike(current)} aria-pressed={liked} aria-label={liked ? "Remove from Liked songs" : "Add to Liked songs"}>
           <Heart aria-hidden size={18} className={liked ? "fill-white text-white" : ""} />
         </button>
@@ -444,6 +509,9 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
             <span className="line-clamp-2 text-sm leading-snug font-semibold text-white">{current.title}</span>
             <span className="mt-0.5 block truncate text-xs text-ink-soft">{current.artist}</span>
           </button>
+          <div aria-hidden className="mt-2 h-0.5 overflow-hidden rounded-full bg-white/15">
+            <div className="h-full rounded-full bg-white transition-[width] duration-500" style={{ width: `${time.len ? Math.min(100, (time.at / time.len) * 100) : 0}%` }} />
+          </div>
           <div className="mt-auto flex items-center justify-between">
             <button type="button" className="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-35" onClick={prev} disabled={!hasPrev} aria-label="Previous song">
               <SkipBack aria-hidden size={17} />
@@ -498,4 +566,10 @@ export function Equalizer() {
       ))}
     </span>
   );
+}
+
+/** 75 -> "1:15". */
+function clock(secs: number) {
+  const s = Math.max(0, Math.floor(secs || 0));
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
 }
