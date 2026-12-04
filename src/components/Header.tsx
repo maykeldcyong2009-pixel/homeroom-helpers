@@ -1,6 +1,6 @@
 "use client";
 /** Top bar: logo, page links and the Study Kit button. */
-import { Columns2, Gamepad2, House, MessageSquare } from "lucide-react";
+import { Columns2, Gamepad2, House, MessageSquare, Music, Youtube } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./Logo";
@@ -11,6 +11,8 @@ const LINKS = [
   { href: "/chat", label: "Study", Icon: MessageSquare },
   { href: "/compare", label: "Compare", Icon: Columns2 },
   { href: "/games", label: "Games", Icon: Gamepad2 },
+  { href: "/music", label: "Music", Icon: Music },
+  { href: "/videos", label: "Videos", Icon: Youtube },
 ];
 
 export function Header() {
@@ -22,7 +24,7 @@ export function Header() {
           <Logo />
           <span className="hidden text-[15px] font-semibold tracking-tight min-[420px]:inline">Homeroom Helpers</span>
         </Link>
-        <nav aria-label="Main" className="flex items-center gap-1">
+        <nav aria-label="Main" className="flex items-center gap-0.5 sm:gap-1">
           {LINKS.map(({ href, label, Icon }) => {
             const active = href === "/" ? path === "/" : path.startsWith(href);
             return (
@@ -30,13 +32,13 @@ export function Header() {
                 key={href}
                 href={href}
                 aria-current={active ? "page" : undefined}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-3 text-sm font-medium transition ${
+                className={`inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium sm:px-2.5 lg:px-3 transition ${
                   active ? "bg-white/10 text-white" : "text-ink-soft hover:bg-white/5 hover:text-white"
                 }`}
               >
                 <Icon aria-hidden size={18} strokeWidth={1.75} />
-                <span className="hidden md:inline">{label}</span>
-                <span className="sr-only md:hidden">{label}</span>
+                <span className="hidden lg:inline">{label}</span>
+                <span className="sr-only lg:hidden">{label}</span>
               </Link>
             );
           })}

@@ -7,6 +7,8 @@ import { StudyKitDrawer } from "@/components/study/StudyKit";
 import { HelpersProvider } from "@/lib/client/helpers-context";
 import { StarField } from "@/components/StarField";
 import { StudyKitProvider } from "@/lib/client/study";
+import { MusicProvider } from "@/lib/client/music";
+import { MusicDock } from "@/components/music/MusicDock";
 
 // One clean, modern family for everything; the mono cut is for code.
 const sans = Geist({ variable: "--font-geist", subsets: ["latin"] });
@@ -33,11 +35,14 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         </a>
         <HelpersProvider>
           <StudyKitProvider>
-            <Header />
-            <main id="main" className="flex flex-1 flex-col">
-              {children}
-            </main>
-            <StudyKitDrawer />
+            <MusicProvider>
+              <Header />
+              <main id="main" className="flex flex-1 flex-col">
+                {children}
+              </main>
+              <StudyKitDrawer />
+              <MusicDock />
+            </MusicProvider>
           </StudyKitProvider>
         </HelpersProvider>
       </body>

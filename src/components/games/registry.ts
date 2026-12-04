@@ -1,5 +1,5 @@
 /** The Games section: one entry per mini-game (route /games/<id>). */
-import { ALargeSmall, Grid2x2, Keyboard, Orbit, SquareStack, Timer, type LucideIcon } from "lucide-react";
+import { ALargeSmall, Building2, CupSoda, Grid2x2, Keyboard, Orbit, Sparkles, SquareStack, Timer, type LucideIcon } from "lucide-react";
 
 export interface GameInfo {
   id: GameId;
@@ -12,7 +12,7 @@ export interface GameInfo {
   tint: [string, string];
 }
 
-export type GameId = "typing" | "words" | "fusion" | "comet" | "pairs" | "math";
+export type GameId = "typing" | "words" | "fusion" | "comet" | "pairs" | "math" | "forge" | "tycoon" | "cafe";
 
 export const GAMES: GameInfo[] = [
   {
@@ -62,6 +62,30 @@ export const GAMES: GameInfo[] = [
     bestLabel: "correct",
     Icon: Timer,
     tint: ["#7c3aed", "#10b981"],
+  },
+  {
+    id: "forge",
+    name: "Star Forge",
+    blurb: "Tap the star to make stardust, then build probes, moon bases and more to make it for you.",
+    bestLabel: "stardust",
+    Icon: Sparkles,
+    tint: ["#8b5cf6", "#3b82f6"],
+  },
+  {
+    id: "tycoon",
+    name: "Galaxy Tycoon",
+    blurb: "Start with a snack cart and grow a space business empire. Hire managers to run it for you.",
+    bestLabel: "earned",
+    Icon: Building2,
+    tint: ["#2563eb", "#22c55e"],
+  },
+  {
+    id: "cafe",
+    name: "Comet Café",
+    blurb: "Run a smoothie stand for 21 days. Read the forecast, set your price and make a profit.",
+    bestLabel: "cash",
+    Icon: CupSoda,
+    tint: ["#6366f1", "#f59e0b"],
   },
 ];
 

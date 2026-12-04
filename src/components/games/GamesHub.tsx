@@ -3,6 +3,7 @@
 import { ArrowRight, Trophy } from "lucide-react";
 import Link from "next/link";
 import { useBestScores } from "@/lib/client/games";
+import { formatNum } from "@/lib/games/idle";
 import { GAMES, type GameId } from "./registry";
 
 /** Which stored score to show on each card. */
@@ -13,6 +14,9 @@ const CARD_SCORE: Record<GameId, string[]> = {
   comet: ["comet"],
   pairs: ["pairs:easy", "pairs:hard"],
   math: ["math"],
+  forge: ["forge"],
+  tycoon: ["tycoon"],
+  cafe: ["cafe"],
 };
 
 export function GamesHub() {
@@ -38,7 +42,7 @@ export function GamesHub() {
                 </span>
                 {key && (
                   <span className="badge badge-quiet">
-                    <Trophy aria-hidden size={12} /> {best[key]} {g.bestLabel}
+                    <Trophy aria-hidden size={12} /> {g.id === "cafe" ? `$${best[key].toFixed(2)}` : g.id === "tycoon" ? `$${formatNum(best[key])}` : formatNum(best[key])} {g.bestLabel}
                   </span>
                 )}
               </div>

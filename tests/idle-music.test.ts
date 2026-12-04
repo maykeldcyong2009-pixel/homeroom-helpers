@@ -1,0 +1,122 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import {
+  bizCost, bulkCost, cafeDemand, cafeMaxCups, cafeNew, cafePlayDay, CUP_COST, FORGE_START, forgeBuy, forgeBuyTap,
+  forgeCost, forgeRate, forgeTap, forgeTick, formatNum, TYCOON_START, tycoonBuy, tycoonHire, tycoonIncome, tycoonMaxBuy,
+  tycoonStart, tycoonTick,
+} from "../src/lib/games/idle";
+import { parseSpotifyLink, spotifyEmbedUrl } from "../src/lib/shared/spotify";
+
+const fixed = (v: number) => () => v;
+
+test("formatNum and bulkCost", () => {
+  assert.equal(formatNum(999), "999");
+  assert.equal(formatNum(1234), "1.23K");
+  assert.equal(formatNum(5.6e9), "5.60B");
+  assert.equal(formatNum(2.5), "2.5");
+  assert.equal(bulkCost(10, 1.1, 0, 1), 10);
+  assert.equal(bulkCost(10, 1.1, 0, 2), 21);
+  assert.equal(bulkCost(10, 1, 3, 4), 40);
+});
+
+test("star forge: tap, buy, earn per second, upgrade taps", () => {
+  let s = FORGE_START;
+  for (let i = 0; i < 15; i++) s = forgeTap(s);
+  assert.equal(s.dust, 15);
+  assert.equal(forgeBuy(FORGE_START, "probe"), null, "can't afford");
+  s = forgeBuy(s, "probe")!;
+  assert.equal(s.owned.probe, 1);
+  assert.equal(s.dust, 0);
+  assert.equal(forgeCost("probe", 1), 18);
+  assert.ok(Math.abs(forgeRate(s) - 0.1) < 1e-9);
+  s = forgeTick(s, 10);
+  assert.ok(Math.abs(s.dust - 1) < 1e-9);
+  s = { ...s, dust: 1000 };
+  s = forgeBuyTap(s)!;
+  assert.equal(s.tapLevel, 1);
+  const before = s.dust;
+  s = forgeTap(s);
+  assert.ok(s.dust - before >= 2);
+  // 10 of a building doubles its output.
+  assert.ok(Math.abs(forgeRate({ ...FORGE_START, owned: { scope: 10 } }) - 20) < 1e-9);
+});
+
+test("galaxy tycoon: jobs pay when done, managers keep them going", () => {
+  let s = tycoonTick(TYCOON_START, 5);
+  assert.equal(s.cash, 0, "nothing runs until started");
+  s = tycoonStart(s, "cart");
+  s = tycoonTick(s, 0.6);
+  assert.equal(s.cash, 0);
+  s = tycoonTick(s, 0.7);
+  assert.equal(s.cash, 1);
+  assert.equal(s.biz.cart!.running, false, "stops after one job");
+  s = { ...s, cash: 100 };
+  const bought = tycoonBuy(s, "cart", 2)!;
+  assert.equal(bought.biz.cart!.owned, 3);
+  assert.equal(bought.cash, 100 - bizCost("cart", 1, 2));
+  assert.ok(tycoonMaxBuy(s, "cart") >= 10);
+  assert.equal(tycoonHire(s, "cart"), null, "manager too expensive");
+  let m = tycoonHire({ ...s, cash: 1000 }, "cart")!;
+  assert.equal(m.biz.cart!.manager, true);
+  m = tycoonTick(m, 12);
+  assert.equal(m.cash, 100 + 10, "10 jobs in 12 s, paid automatically");
+  assert.ok(tycoonIncome(m) > 0.8 && tycoonIncome(m) < 0.9);
+});
+
+test("comet café: demand, buying limits and a played day", () => {
+  assert.ok(cafeDemand("sunny", 1, 0, 1) > cafeDemand("sunny", 3, 0, 1));
+  assert.ok(cafeDemand("heatwave", 1.5, 0, 1) > cafeDemand("rainy", 1.5, 0, 1));
+  assert.ok(cafeDemand("sunny", 1.5, 4, 1) > cafeDemand("sunny", 1.5, 0, 1));
+  assert.equal(cafeDemand("rainy", 10, 0, 1), 0);
+  assert.equal(cafeMaxCups(20, 0), Math.floor(20 / CUP_COST));
+  assert.equal(cafeMaxCups(20, 10), 0);
+
+  const start = { ...cafeNew(fixed(0.1)), forecast: "sunny" as const };
+  const next = cafePlayDay(start, { cups: 500, price: 1.5, signs: 1 }, fixed(0.5));
+  const d = next.history[0];
+  assert.equal(d.weather, "sunny");
+  assert.equal(d.cups, cafeMaxCups(20, 1), "can't buy more than cash allows");
+  assert.equal(d.sold, Math.min(d.demand, d.cups));
+  assert.equal(next.day, 2);
+  assert.ok(Math.abs(next.cash - (20 + d.revenue - d.costs)) < 0.011);
+});
+
+test("spotify links", () => {
+  const id = "4uLU6hMCjMI75M1A2tKUQC";
+  for (const s of [
+    `https://open.spotify.com/track/${id}`,
+    `https://open.spotify.com/track/${id}?si=abc123`,
+    `https://open.spotify.com/intl-es/track/${id}`,
+    `open.spotify.com/embed/track/${id}`,
+    `spotify:track:${id}`,
+  ]) assert.deepEqual(parseSpotifyLink(s), { type: "track", id }, s);
+  assert.deepEqual(parseSpotifyLink(`https://open.spotify.com/playlist/${id}`), { type: "playlist", id });
+  assert.equal(parseSpotifyLink("https://evil.example.com/track/" + id), null);
+  assert.equal(parseSpotifyLink(`https://open.spotify.com/user/${id}`), null);
+  assert.equal(parseSpotifyLink("https://open.spotify.com/track/short"), null);
+  assert.equal(parseSpotifyLink("hello"), null);
+  assert.equal(spotifyEmbedUrl({ type: "album", id }), `https://open.spotify.com/embed/album/${id}?utm_source=generator&theme=0`);
+});
+
+import { parseYouTubeLink, youTubeEmbedUrl } from "../src/lib/shared/youtube";
+
+test("youtube links", () => {
+  const id = "dQw4w9WgXcQ";
+  for (const s of [
+    `https://www.youtube.com/watch?v=${id}`,
+    `https://youtube.com/watch?v=${id}&list=PL123456789012`,
+    `https://youtu.be/${id}?si=abc`,
+    `https://www.youtube.com/shorts/${id}`,
+    `https://m.youtube.com/watch?v=${id}`,
+    `youtube.com/embed/${id}`,
+    id,
+  ]) assert.deepEqual(parseYouTubeLink(s), { kind: "video", id }, s);
+  assert.deepEqual(parseYouTubeLink(`https://youtu.be/${id}?t=90`), { kind: "video", id, start: 90 });
+  assert.deepEqual(parseYouTubeLink(`https://www.youtube.com/watch?v=${id}&t=1m30s`), { kind: "video", id, start: 90 });
+  assert.deepEqual(parseYouTubeLink("https://www.youtube.com/playlist?list=PLabcdefghij123"), { kind: "playlist", list: "PLabcdefghij123" });
+  assert.equal(parseYouTubeLink(`https://evil.example.com/watch?v=${id}`), null);
+  assert.equal(parseYouTubeLink("https://www.youtube.com/@somechannel"), null);
+  assert.equal(parseYouTubeLink("algebra help"), null);
+  assert.ok(youTubeEmbedUrl({ kind: "video", id, start: 5 }).startsWith(`https://www.youtube-nocookie.com/embed/${id}?`));
+  assert.ok(youTubeEmbedUrl({ kind: "video", id, start: 5 }).endsWith("&start=5"));
+});

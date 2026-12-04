@@ -222,3 +222,11 @@ code, pre, kbd { font-family: var(--font-mono); }
   0% { transform: scale(0.6); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+@keyframes float-up {
+  0% { transform: translate(-50%, -50%); opacity: 1; }
+  100% { transform: translate(-50%, -160%); opacity: 0; }
+}
+@keyframes shoot {
+  0% { transform: translateX(-60px) rotate(-10deg); }
+  100% { transform: translateX(calc(100cqw + 60px)) rotate(10deg); }
+}
