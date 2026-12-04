@@ -1,0 +1,248 @@
+/**
+ * YouTube Data API v3 for the Videos tab (server only; the key never reaches
+ * the browser). Every answer is cached in memory and in the shared KV cache,
+ * because the free quota is 10,000 units a day and a search costs 100.
+ * Searches use Safe Search "strict" and only return embeddable videos.
+ */
+import type { ChannelInfo, CommentItem, VideoCard, VideoDetails, VideoPage } from "@/lib/shared/youtube";
+import { formatDuration, VIDEO_TOPICS } from "@/lib/shared/youtube";
+import { sharedGet, sharedPut } from "./sharedCache";
+
+export const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
+const BASE = () => process.env.YOUTUBE_API_BASE?.trim() || "https://www.googleapis.com/youtube/v3";
+const REGION = () => process.env.YOUTUBE_REGION?.trim() || "US";
+
+export class YouTubeError extends Error {
+  constructor(
+    message: string,
+    public kind: "quota" | "not_found" | "failed",
+  ) {
+    super(message);
+  }
+}
+
+const mem = new Map<string, { until: number; value: unknown }>();
+
+async function cached<T>(key: string, ttlSeconds: number, load: () => Promise<T>): Promise<T> {
+  const hit = mem.get(key);
+  if (hit && hit.until > Date.now()) return hit.value as T;
+  const shared = await sharedGet<T>(`yt2:${key}`);
+  if (shared) {
+    mem.set(key, { until: Date.now() + ttlSeconds * 1000, value: shared });
+    return shared;
+  }
+  const value = await load();
+  if (mem.size > 800) mem.clear();
+  mem.set(key, { until: Date.now() + ttlSeconds * 1000, value });
+  await sharedPut(`yt2:${key}`, value, ttlSeconds);
+  return value;
+}
+
+async function api<T>(path: string, params: Record<string, string | undefined>): Promise<T> {
+  const url = new URL(`${BASE()}/${path}`);
+  for (const [k, v] of Object.entries(params)) if (v !== undefined && v !== "") url.searchParams.set(k, v);
+  url.searchParams.set("key", youtubeKey());
+  const r = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  if (!r.ok) {
+    const body = (await r.text()).slice(0, 400);
+    console.error(`[youtube] ${path} failed: ${r.status} ${body}`);
+    if (r.status === 403 && /quota/i.test(body)) throw new YouTubeError("Video browsing is out of quota for today. It resets at midnight Pacific time.", "quota");
+    if (r.status === 404) throw new YouTubeError("That video or channel wasn't found.", "not_found");
+    throw new YouTubeError("Videos aren't loading right now. Try again in a minute.", "failed");
+  }
+  return (await r.json()) as T;
+}
+
+// ---------------------------------------------------------------- Raw API shapes (only what we read)
+
+interface Thumbs {
+  default?: { url?: string };
+  medium?: { url?: string };
+  high?: { url?: string };
+}
+interface RawVideo {
+  id: string;
+  snippet?: { title?: string; channelTitle?: string; channelId?: string; publishedAt?: string; description?: string; thumbnails?: Thumbs; liveBroadcastContent?: string };
+  contentDetails?: { duration?: string };
+  statistics?: { viewCount?: string; likeCount?: string; commentCount?: string };
+  status?: { embeddable?: boolean };
+}
+interface RawChannel {
+  id: string;
+  snippet?: { title?: string; description?: string; thumbnails?: Thumbs };
+  statistics?: { subscriberCount?: string; videoCount?: string; hiddenSubscriberCount?: boolean };
+  brandingSettings?: { image?: { bannerExternalUrl?: string } };
+  contentDetails?: { relatedPlaylists?: { uploads?: string } };
+}
+
+const num = (s: string | undefined) => (s === undefined ? undefined : Number(s));
+const thumb = (t: Thumbs | undefined, id?: string) =>
+  t?.high?.url ?? t?.medium?.url ?? t?.default?.url ?? (id ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : "");
+
+function toCard(v: RawVideo): VideoCard {
+  return {
+    id: v.id,
+    title: v.snippet?.title ?? "",
+    channel: v.snippet?.channelTitle ?? "",
+    channelId: v.snippet?.channelId ?? "",
+    thumb: thumb(v.snippet?.thumbnails, v.id),
+    duration: formatDuration(v.contentDetails?.duration),
+    views: num(v.statistics?.viewCount),
+    published: v.snippet?.publishedAt,
+    live: v.snippet?.liveBroadcastContent === "live",
+  };
+}
+
+/** Full details for up to 50 ids (1 quota unit), in the same order, embeddable ones only. */
+async function videosById(ids: string[]): Promise<RawVideo[]> {
+  if (!ids.length) return [];
+  const data = await api<{ items?: RawVideo[] }>("videos", { part: "snippet,contentDetails,statistics,status", id: ids.slice(0, 50).join(","), maxResults: "50" });
+  const byId = new Map((data.items ?? []).map((v) => [v.id, v]));
+  return ids.flatMap((id) => {
+    const v = byId.get(id);
+    return v && v.status?.embeddable !== false ? [v] : [];
+  });
+}
+
+async function searchIds(params: Record<string, string | undefined>): Promise<{ ids: string[]; next?: string }> {
+  const data = await api<{ items?: Array<{ id?: { videoId?: string } }>; nextPageToken?: string }>("search", {
+    part: "snippet",
+    type: "video",
+    videoEmbeddable: "true",
+    safeSearch: "strict",
+    maxResults: "24",
+    regionCode: REGION(),
+    relevanceLanguage: "en",
+    ...params,
+  });
+  return { ids: (data.items ?? []).flatMap((i) => (i.id?.videoId ? [i.id.videoId] : [])), next: data.nextPageToken };
+}
+
+// ---------------------------------------------------------------- Public functions
+
+export async function searchVideos(q: string, pageToken?: string): Promise<VideoPage<VideoCard>> {
+  const query = q.trim().slice(0, 100);
+  return cached(`search:${query.toLowerCase()}:${pageToken ?? ""}`, 6 * 3600, async () => {
+    const { ids, next } = await searchIds({ q: query, pageToken });
+    return { items: (await videosById(ids)).map(toCard), next };
+  });
+}
+
+/**
+ * The home feed: a topic chip's search ("For you" is a general learning search).
+ * (YouTube's Education chart is nearly empty in most regions, so it isn't used.)
+ */
+export async function homeFeed(topic: string, pageToken?: string): Promise<VideoPage<VideoCard>> {
+  const t = VIDEO_TOPICS.find((x) => x.id === topic) ?? VIDEO_TOPICS[0];
+  return searchVideos(t.query ?? "learn something new explained", pageToken);
+}
+
+export async function videoDetails(id: string): Promise<VideoDetails> {
+  return cached(`video:${id}`, 2 * 3600, async () => {
+    const [v] = await videosById([id]);
+    if (!v) throw new YouTubeError("That video can't be played here.", "not_found");
+    const card = toCard(v);
+    let channelThumb: string | undefined;
+    let subscribers: number | undefined;
+    if (card.channelId) {
+      const ch = await api<{ items?: RawChannel[] }>("channels", { part: "snippet,statistics", id: card.channelId });
+      const c = ch.items?.[0];
+      channelThumb = thumb(c?.snippet?.thumbnails);
+      subscribers = c?.statistics?.hiddenSubscriberCount ? undefined : num(c?.statistics?.subscriberCount);
+    }
+    return {
+      ...card,
+      description: v.snippet?.description ?? "",
+      likes: num(v.statistics?.likeCount),
+      comments: num(v.statistics?.commentCount),
+      channelThumb,
+      subscribers,
+    };
+  });
+}
+
+/**
+ * "Up next": more videos from the same channel. That costs 2 quota units,
+ * where a search would cost 100 for every video someone opens.
+ */
+export async function relatedVideos(id: string): Promise<VideoCard[]> {
+  const v = await videoDetails(id);
+  if (!v.channelId.startsWith("UC")) return [];
+  return cached(`related:${v.channelId}`, 6 * 3600, async () => {
+    const pl = await api<{ items?: Array<{ contentDetails?: { videoId?: string } }> }>("playlistItems", {
+      part: "contentDetails",
+      playlistId: `UU${v.channelId.slice(2)}`,
+      maxResults: "25",
+    });
+    const ids = (pl.items ?? []).flatMap((i) => (i.contentDetails?.videoId ? [i.contentDetails.videoId] : []));
+    return (await videosById(ids)).map(toCard);
+  }).then((list) => list.filter((x) => x.id !== id).slice(0, 20));
+}
+
+export async function channelPage(channelId: string, pageToken?: string): Promise<{ channel: ChannelInfo; videos: VideoPage<VideoCard> }> {
+  return cached(`channel:${channelId}:${pageToken ?? ""}`, 6 * 3600, async () => {
+    const ch = await api<{ items?: RawChannel[] }>("channels", { part: "snippet,statistics,brandingSettings,contentDetails", id: channelId });
+    const c = ch.items?.[0];
+    if (!c) throw new YouTubeError("That channel wasn't found.", "not_found");
+    const uploads = c.contentDetails?.relatedPlaylists?.uploads;
+    let videos: VideoPage<VideoCard> = { items: [] };
+    if (uploads) {
+      const pl = await api<{ items?: Array<{ contentDetails?: { videoId?: string } }>; nextPageToken?: string }>("playlistItems", {
+        part: "contentDetails",
+        playlistId: uploads,
+        maxResults: "24",
+        pageToken,
+      });
+      const ids = (pl.items ?? []).flatMap((i) => (i.contentDetails?.videoId ? [i.contentDetails.videoId] : []));
+      videos = { items: (await videosById(ids)).map(toCard), next: pl.nextPageToken };
+    }
+    return {
+      channel: {
+        id: c.id,
+        title: c.snippet?.title ?? "",
+        description: c.snippet?.description ?? "",
+        thumb: thumb(c.snippet?.thumbnails),
+        banner: c.brandingSettings?.image?.bannerExternalUrl,
+        subscribers: c.statistics?.hiddenSubscriberCount ? undefined : num(c.statistics?.subscriberCount),
+        videoCount: num(c.statistics?.videoCount),
+      },
+      videos,
+    };
+  });
+}
+
+export async function videoComments(id: string, pageToken?: string): Promise<VideoPage<CommentItem>> {
+  return cached(`comments:${id}:${pageToken ?? ""}`, 2 * 3600, async () => {
+    try {
+      const data = await api<{
+        items?: Array<{
+          id: string;
+          snippet?: {
+            totalReplyCount?: number;
+            topLevelComment?: { snippet?: { authorDisplayName?: string; authorProfileImageUrl?: string; textOriginal?: string; likeCount?: number; publishedAt?: string } };
+          };
+        }>;
+        nextPageToken?: string;
+      }>("commentThreads", { part: "snippet", videoId: id, order: "relevance", maxResults: "20", textFormat: "plainText", pageToken });
+      return {
+        items: (data.items ?? []).map((t) => {
+          const c = t.snippet?.topLevelComment?.snippet;
+          return {
+            id: t.id,
+            author: c?.authorDisplayName ?? "",
+            authorThumb: c?.authorProfileImageUrl ?? "",
+            text: (c?.textOriginal ?? "").slice(0, 2000),
+            likes: c?.likeCount ?? 0,
+            published: c?.publishedAt ?? "",
+            replies: t.snippet?.totalReplyCount ?? 0,
+          };
+        }),
+        next: data.nextPageToken,
+      };
+    } catch (e) {
+      // Comments turned off on a video come back as 403/404: show none.
+      if (e instanceof YouTubeError && e.kind !== "quota") return { items: [] };
+      throw e;
+    }
+  });
+}

@@ -1,7 +1,7 @@
 /**
- * Rules for the clicker and tycoon games (pure functions, unit tested):
- * Star Forge (clicker), Galaxy Tycoon (idle businesses) and Comet Café
- * (a day-by-day snack stand).
+ * Rules for the tycoon games (pure functions, unit tested): Galaxy Tycoon
+ * (idle businesses) and Comet Café (a day-by-day snack stand), plus shared
+ * number helpers. Star Forge (the clicker) lives in forge.ts.
  */
 import type { Rand } from "./logic";
 
@@ -29,76 +29,6 @@ export function bulkCost(base: number, growth: number, owned: number, count = 1)
 /** How many owned-count milestones have been passed (each one doubles output or speed). */
 export function milestones(owned: number, steps: readonly number[]): number {
   return steps.filter((s) => owned >= s).length;
-}
-
-// ---------------------------------------------------------------- Star Forge
-
-export const FORGE_BUILDINGS = [
-  { id: "probe", name: "Space Probe", base: 15, rate: 0.1 },
-  { id: "scope", name: "Telescope", base: 110, rate: 1 },
-  { id: "sat", name: "Satellite", base: 1200, rate: 8 },
-  { id: "moon", name: "Moon Base", base: 13000, rate: 45 },
-  { id: "mine", name: "Comet Mine", base: 140000, rate: 250 },
-  { id: "factory", name: "Star Factory", base: 1.5e6, rate: 1400 },
-  { id: "engine", name: "Galaxy Engine", base: 2.2e7, rate: 8000 },
-  { id: "gate", name: "Wormhole Gate", base: 3.5e8, rate: 45000 },
-] as const;
-export type ForgeBuildingId = (typeof FORGE_BUILDINGS)[number]["id"];
-
-export const FORGE_GROWTH = 1.15;
-/** Owning this many of one building doubles its output each time. */
-export const FORGE_MILESTONES = [10, 25, 50, 100, 150] as const;
-
-export interface ForgeState {
-  dust: number;
-  total: number;
-  taps: number;
-  tapLevel: number;
-  owned: Partial<Record<ForgeBuildingId, number>>;
-}
-
-export const FORGE_START: ForgeState = { dust: 0, total: 0, taps: 0, tapLevel: 0, owned: {} };
-
-export function forgeBuildingRate(id: ForgeBuildingId, owned: number): number {
-  const b = FORGE_BUILDINGS.find((x) => x.id === id)!;
-  return b.rate * owned * 2 ** milestones(owned, FORGE_MILESTONES);
-}
-
-/** Stardust per second from everything owned. */
-export function forgeRate(s: ForgeState): number {
-  return FORGE_BUILDINGS.reduce((sum, b) => sum + forgeBuildingRate(b.id, s.owned[b.id] ?? 0), 0);
-}
-
-/** Stardust per tap: doubles with each tap upgrade, plus a share of the per-second rate. */
-export function forgeTapValue(s: ForgeState): number {
-  return 2 ** s.tapLevel + forgeRate(s) * 0.03 * s.tapLevel;
-}
-
-export const forgeTapCost = (level: number) => Math.ceil(60 * 9 ** level);
-export const forgeCost = (id: ForgeBuildingId, owned: number) =>
-  bulkCost(FORGE_BUILDINGS.find((b) => b.id === id)!.base, FORGE_GROWTH, owned);
-
-export function forgeTap(s: ForgeState, times = 1): ForgeState {
-  const gain = forgeTapValue(s) * times;
-  return { ...s, dust: s.dust + gain, total: s.total + gain, taps: s.taps + times };
-}
-
-export function forgeTick(s: ForgeState, seconds: number): ForgeState {
-  const gain = forgeRate(s) * seconds;
-  return gain ? { ...s, dust: s.dust + gain, total: s.total + gain } : s;
-}
-
-export function forgeBuy(s: ForgeState, id: ForgeBuildingId): ForgeState | null {
-  const owned = s.owned[id] ?? 0;
-  const cost = forgeCost(id, owned);
-  if (s.dust < cost) return null;
-  return { ...s, dust: s.dust - cost, owned: { ...s.owned, [id]: owned + 1 } };
-}
-
-export function forgeBuyTap(s: ForgeState): ForgeState | null {
-  const cost = forgeTapCost(s.tapLevel);
-  if (s.dust < cost) return null;
-  return { ...s, dust: s.dust - cost, tapLevel: s.tapLevel + 1 };
 }
 
 // ---------------------------------------------------------------- Galaxy Tycoon

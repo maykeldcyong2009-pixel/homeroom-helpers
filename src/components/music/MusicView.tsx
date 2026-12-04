@@ -59,7 +59,7 @@ export function MusicView() {
 
       {current && (
         <p className="rounded-xl border border-blue-400/30 bg-blue-500/10 px-4 py-3 text-sm text-blue-100">
-          Playing in the player at the bottom. It keeps going while you study, play games or switch pages.
+          Playing in the player at the side. Make it bigger or smaller, or minimize it into the little pill at the top. It keeps going while you study, play games or switch pages.
         </p>
       )}
 

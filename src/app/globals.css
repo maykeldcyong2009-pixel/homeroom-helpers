@@ -230,3 +230,7 @@ code, pre, kbd { font-family: var(--font-mono); }
   0% { transform: translateX(-60px) rotate(-10deg); }
   100% { transform: translateX(calc(100cqw + 60px)) rotate(10deg); }
 }
+@keyframes eq {
+  0%, 100% { transform: scaleY(0.3); }
+  50% { transform: scaleY(1); }
+}

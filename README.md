@@ -40,11 +40,11 @@ Most study chat tools need an account or a paid plan, and the free model offers 
   - **Comet Trail:** steer a growing comet to collect stardust.
   - **Star Pairs:** a memory card game.
   - **Math Sprint:** 60 seconds of arithmetic that gets harder as you go.
-  - **Star Forge:** a clicker. Tap the star for stardust and build probes, telescopes and moon bases that make it for you.
+  - **Star Forge:** a clicker. Tap the star for stardust and build 12 kinds of buildings that make it for you. It has upgrades (building tiers, global boosts, taps that earn a share of your per-second rate), bulk buy and sell, shooting stars with three bonuses, 80+ achievements (+2% each), Rebirth for Nebula Shards that buy permanent perks, offline earnings, a news ticker, stats and an export/import save code. Rules: `src/lib/games/forge.ts`.
   - **Galaxy Tycoon:** an idle tycoon. Grow space businesses and hire managers to run them (progress saves, with earnings while away).
   - **Comet Café:** a 21-day business sim. Read the forecast, then set cups, price and signs.
-- **Music (`/music`):** paste a Spotify link (song, album, playlist, artist or podcast) and it plays in Spotify's own player, docked at the bottom so it keeps playing on every page. Full songs need a Spotify login in that browser; otherwise Spotify plays 30-second previews.
-- **Videos (`/videos`):** paste a YouTube link to watch it in YouTube's own player (privacy-enhanced mode). With an optional `YOUTUBE_API_KEY`, students can also search YouTube (Safe Search on, results cached for 6 hours).
+- **Music (`/music`):** paste a Spotify link (song, album, playlist, artist or podcast) and it plays in Spotify's own player, in a player at the side of every page that you can make bigger or smaller, or minimize into a small pill at the top. It keeps playing on every page. Full songs need a Spotify login in that browser; otherwise Spotify plays 30-second previews.
+- **Videos (`/videos`):** a small YouTube inside the site: a home feed with topic chips, search, a watch page (player, channel, description, comments, "up next" from the same channel with autoplay, theater mode, save and share), channel pages, plus History and Watch later saved on the device. Videos play in YouTube's own player (privacy-enhanced mode). Browsing needs `YOUTUBE_API_KEY` (step 7); without it, pasted links still play. Safe Search is set to strict and every answer is cached to save quota.
 - **Design:** a deep purple-and-blue night sky with interactive stars, a constellation logo, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
 
 > The visible site never uses the word "AI". Models are always called "Helpers", and provider model names are scrubbed (for example, "Mistral AI" becomes "Mistral").
@@ -101,14 +101,14 @@ Groq is a free tier with per-model rate limits. Speech and safety models are hid
 
 Cerebras is a free tier with daily token limits.
 
-### 7. YouTube search (optional): console.cloud.google.com
+### 7. YouTube browsing (optional): console.cloud.google.com
 
-Without a key the Videos tab still plays pasted links. To turn on search:
+Without a key the Videos tab still plays pasted links. To turn on the feed, search, channels and comments:
 1. In the Google Cloud console, create a project and enable **YouTube Data API v3**.
 2. Under **Credentials**, create an API key (restrict it to the YouTube Data API v3).
 3. Add it as the secret `YOUTUBE_API_KEY` (Cloudflare: Workers & Pages → your worker → Settings → Variables and Secrets).
 
-Each search uses 100 of the 10,000 free daily units (about 100 searches a day); repeated searches are cached.
+The free quota is 10,000 units a day. A search (or a topic chip) costs about 101 units; the home feed, a watch page, a channel or comments cost 1 to 3. Every answer is cached in memory and in KV (searches for 6 hours), so repeated searches are free. If the quota runs out, the page says so and pasted links still play; it resets at midnight Pacific time.
 
 ## Admin: `helpers.json`
 

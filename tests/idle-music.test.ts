@@ -1,8 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  bizCost, bulkCost, cafeDemand, cafeMaxCups, cafeNew, cafePlayDay, CUP_COST, FORGE_START, forgeBuy, forgeBuyTap,
-  forgeCost, forgeRate, forgeTap, forgeTick, formatNum, TYCOON_START, tycoonBuy, tycoonHire, tycoonIncome, tycoonMaxBuy,
+  bizCost, bulkCost, cafeDemand, cafeMaxCups, cafeNew, cafePlayDay, CUP_COST, formatNum, TYCOON_START, tycoonBuy, tycoonHire, tycoonIncome, tycoonMaxBuy,
   tycoonStart, tycoonTick,
 } from "../src/lib/games/idle";
 import { parseSpotifyLink, spotifyEmbedUrl } from "../src/lib/shared/spotify";
@@ -17,28 +16,6 @@ test("formatNum and bulkCost", () => {
   assert.equal(bulkCost(10, 1.1, 0, 1), 10);
   assert.equal(bulkCost(10, 1.1, 0, 2), 21);
   assert.equal(bulkCost(10, 1, 3, 4), 40);
-});
-
-test("star forge: tap, buy, earn per second, upgrade taps", () => {
-  let s = FORGE_START;
-  for (let i = 0; i < 15; i++) s = forgeTap(s);
-  assert.equal(s.dust, 15);
-  assert.equal(forgeBuy(FORGE_START, "probe"), null, "can't afford");
-  s = forgeBuy(s, "probe")!;
-  assert.equal(s.owned.probe, 1);
-  assert.equal(s.dust, 0);
-  assert.equal(forgeCost("probe", 1), 18);
-  assert.ok(Math.abs(forgeRate(s) - 0.1) < 1e-9);
-  s = forgeTick(s, 10);
-  assert.ok(Math.abs(s.dust - 1) < 1e-9);
-  s = { ...s, dust: 1000 };
-  s = forgeBuyTap(s)!;
-  assert.equal(s.tapLevel, 1);
-  const before = s.dust;
-  s = forgeTap(s);
-  assert.ok(s.dust - before >= 2);
-  // 10 of a building doubles its output.
-  assert.ok(Math.abs(forgeRate({ ...FORGE_START, owned: { scope: 10 } }) - 20) < 1e-9);
 });
 
 test("galaxy tycoon: jobs pay when done, managers keep them going", () => {
@@ -98,7 +75,7 @@ test("spotify links", () => {
   assert.equal(spotifyEmbedUrl({ type: "album", id }), `https://open.spotify.com/embed/album/${id}?utm_source=generator&theme=0`);
 });
 
-import { parseYouTubeLink, youTubeEmbedUrl } from "../src/lib/shared/youtube";
+import { compactCount, formatDuration, parseYouTubeLink, timeAgo, youTubeEmbedUrl } from "../src/lib/shared/youtube";
 
 test("youtube links", () => {
   const id = "dQw4w9WgXcQ";
@@ -119,4 +96,24 @@ test("youtube links", () => {
   assert.equal(parseYouTubeLink("algebra help"), null);
   assert.ok(youTubeEmbedUrl({ kind: "video", id, start: 5 }).startsWith(`https://www.youtube-nocookie.com/embed/${id}?`));
   assert.ok(youTubeEmbedUrl({ kind: "video", id, start: 5 }).endsWith("&start=5"));
+});
+
+test("video list helpers", () => {
+  assert.equal(formatDuration("PT4M5S"), "4:05");
+  assert.equal(formatDuration("PT1H2M3S"), "1:02:03");
+  assert.equal(formatDuration("PT45S"), "0:45");
+  assert.equal(formatDuration("P1DT1M"), "24:01:00");
+  assert.equal(formatDuration("P0D"), undefined);
+  assert.equal(formatDuration(undefined), undefined);
+  assert.equal(compactCount(999), "999");
+  assert.equal(compactCount(1234), "1.2K");
+  assert.equal(compactCount(15_600), "15K");
+  assert.equal(compactCount(2_345_678), "2.3M");
+  assert.equal(compactCount(1_200_000_000), "1.2B");
+  assert.equal(compactCount(undefined), "");
+  const now = Date.parse("2026-12-04T12:00:00Z");
+  assert.equal(timeAgo("2026-12-04T11:59:30Z", now), "just now");
+  assert.equal(timeAgo("2026-12-04T11:00:00Z", now), "1 hour ago");
+  assert.equal(timeAgo("2026-12-01T12:00:00Z", now), "3 days ago");
+  assert.equal(timeAgo("2024-11-01T12:00:00Z", now), "2 years ago");
 });
