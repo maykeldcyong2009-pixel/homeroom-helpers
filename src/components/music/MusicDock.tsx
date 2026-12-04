@@ -3,17 +3,17 @@
  * The music player. It floats at the bottom right of every page; grab its top
  * bar to move it anywhere, and drag the corner handle to make it any size
  * (double-click the bar to put both back). It can also be made bigger or
- * smaller with a button, or minimized.
+ * smaller with a button, or minimized into a "dynamic island" at the top.
  *
  * It's one element that changes shape, so the player inside is never reloaded
  * and the music keeps going on every page and in every view. Spotify links
- * minimize into a small black pill at the top, like a phone's "island". Songs
- * from the Music tab play in YouTube's player, which YouTube requires to stay
- * visible (at least 200 x 200 px), so they minimize into a small square video
- * window instead and keep playing.
+ * minimize into a small black pill. Songs from the Music tab play in YouTube's
+ * player, which YouTube requires to stay visible (at least 200 x 200 px), so
+ * their island is a wider black capsule that shows the song's cover (the
+ * player itself) with the song name and controls, and keeps playing.
  */
 import {
-  ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Heart, Maximize2, Minimize2, Music, SkipBack, SkipForward, X,
+  ChevronDown, ChevronUp, ExternalLink, GripHorizontal, Heart, Maximize2, Minimize2, Music, Pause, Play, SkipBack, SkipForward, X,
 } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { isSong, type MusicItem, RESUME_VOLUME, useMusic } from "@/lib/client/music";
@@ -70,7 +70,7 @@ export function MusicDock() {
   // Keep a moved player on screen when the window or the player changes size.
   useEffect(() => {
     const el = box.current;
-    if (!el || !pos || (view === "island" && !isSong(current))) return;
+    if (!el || !pos || view === "island") return;
     const fit = () => {
       const r = el.getBoundingClientRect();
       const c = clampPos(pos, r.width, r.height);
@@ -113,9 +113,9 @@ export function MusicDock() {
   const island = view === "island" && !song; // Spotify: the pill at the top
   const mini = view === "island" && song; // song: a small video window that keeps playing
   const title = current.title ?? (isSong(current) ? "Song" : SPOTIFY_TYPE_LABEL[current.type]);
-  const moved = !!pos && !island;
-  const mode: keyof Sizes = mini ? "mini" : "full";
-  const size = island ? undefined : sizes[mode];
+  const moved = !!pos && !island && !mini;
+  const mode: keyof Sizes = "full";
+  const size = island || mini ? undefined : sizes.full;
 
   const handleCorner: Corner = moved ? corner : "tl"; // docked at the bottom right: grow up and left
 
@@ -131,7 +131,7 @@ export function MusicDock() {
       x: e.clientX, y: e.clientY, w: r.width, h: media.height, chrome: r.height - media.height,
       left: r.left, top: r.top, right: r.right, bottom: r.bottom,
       id: e.pointerId, mode, corner: handleCorner,
-      minW: mini ? 216 : song ? 260 : 270, minH: song ? 200 : 80,
+      minW: song ? 260 : 270, minH: song ? 200 : 80,
     };
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     setResizing(true);
@@ -160,14 +160,16 @@ export function MusicDock() {
 
   const place = island
     ? "top-[4.5rem] left-1/2 h-10 w-[min(17rem,calc(100vw-2rem))] -translate-x-1/2 rounded-full bg-black shadow-[0_8px_30px_rgb(0_0_0/0.6)] ring-1 ring-white/10"
+    : mini
+    ? "top-[4.5rem] left-1/2 w-[min(25rem,calc(100vw-1rem))] -translate-x-1/2 rounded-[2.25rem] bg-black p-2 shadow-[0_14px_44px_rgb(0_0_0/0.75)] ring-1 ring-white/10"
     : `${moved ? "" : "right-3 bottom-[max(0.75rem,env(safe-area-inset-bottom))]"} rounded-[1.4rem] border border-white/10 bg-[#0a0a0a]/95 p-2 shadow-2xl shadow-black/60 backdrop-blur-xl ${
-        size ? "max-w-[calc(100vw-1rem)]" : mini ? "w-[13.5rem]" : `w-[calc(100vw-1.5rem)] ${view === "big" ? (song ? "sm:w-[28rem]" : "sm:w-[26rem]") : song ? "sm:w-[24rem]" : "sm:w-[22rem]"}`
+        size ? "max-w-[calc(100vw-1rem)]" : `w-[calc(100vw-1.5rem)] ${view === "big" ? (song ? "sm:w-[28rem]" : "sm:w-[26rem]") : song ? "sm:w-[24rem]" : "sm:w-[22rem]"}`
       } ${busy ? "select-none shadow-[0_20px_60px_rgb(0_0_0/0.7)] ring-2 ring-white/30" : ""} ${dragging ? "cursor-grabbing" : ""} ${resizing ? "cursor-nwse-resize" : ""}`;
 
   return (
     <>
       {/* On phones the panel sits at the bottom, so leave room for it there. */}
-      {!island && !moved && <div aria-hidden className="sm:hidden" style={{ height: mini ? 270 : song ? 300 : SPOTIFY_HEIGHT[view === "big" ? "big" : "small"] + 64 }} />}
+      {!island && !mini && !moved && <div aria-hidden className="sm:hidden" style={{ height: song ? 300 : SPOTIFY_HEIGHT[view === "big" ? "big" : "small"] + 64 }} />}
 
       <section
         ref={box}
@@ -179,7 +181,7 @@ export function MusicDock() {
 
         {/* Top bar: grab here to move the player */}
         <div
-          className={`flex touch-none items-center gap-1 px-1 pb-1.5 text-xs text-ink-soft ${island ? "hidden" : ""} ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
+          className={`flex touch-none items-center gap-1 px-1 pb-1.5 text-xs text-ink-soft ${island || mini ? "hidden" : ""} ${dragging ? "cursor-grabbing" : "cursor-grab"}`}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
@@ -206,7 +208,7 @@ export function MusicDock() {
             <ExternalLink aria-hidden size={15} />
           </a>
           <button type="button" onClick={() => {
-              setSizes(({ mini: m }) => (m ? { mini: m } : NO_SIZES));
+              setSizes(NO_SIZES);
               setView(view === "big" ? "small" : "big");
             }} className={`${iconBtn} ${mini ? "hidden" : ""}`} aria-label={view === "big" ? "Make player smaller" : "Make player bigger"} title={view === "big" ? "Smaller" : "Bigger"}>
             {view === "big" ? <ChevronDown aria-hidden size={16} /> : <ChevronUp aria-hidden size={16} />}
@@ -228,7 +230,7 @@ export function MusicDock() {
         {isSong(current) ? <SongPlayer key={current.id} mini={mini} mediaHeight={size?.h} /> : <SpotifyPlayer island={island} mediaHeight={size?.h} />}
 
         {/* Corner handle: drag to resize */}
-        {!island && (
+        {!island && !mini && (
           <span
             role="presentation"
             title="Drag to resize"
@@ -297,8 +299,9 @@ function SpotifyPlayer({ island, mediaHeight }: { island: boolean; mediaHeight?:
 
 /** A song from the Music tab, in YouTube's player, with next/previous/like and the queue. */
 function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number }) {
-  const { current, view, queue, next, prev, hasPrev, playSong, toggleLike, isLiked } = useMusic();
+  const { current, view, setView, stop, queue, next, prev, hasPrev, playSong, toggleLike, isLiked } = useMusic();
   const frame = useRef<HTMLIFrameElement>(null);
+  const [playing, setPlaying] = useState(true);
   const quiet = isSong(current) && !!current.quiet;
   const ready = useRef(false); // the player has answered
   const tapped = useRef(false); // the visitor has tapped or pressed a key since the song started
@@ -365,11 +368,14 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
       } catch {
         return;
       }
+      const was = state.current.playing;
       if (d.event === "onStateChange" && typeof d.info === "number") state.current.playing = d.info;
       if (d.event === "infoDelivery" && d.info && typeof d.info === "object") {
         if (typeof d.info.playerState === "number") state.current.playing = d.info.playerState;
         if (typeof d.info.muted === "boolean") state.current.muted = d.info.muted;
       }
+      const now = state.current.playing;
+      if (now !== was && (now === 1 || now === 2)) setPlaying(now === 1);
       if (d.event && !ready.current) {
         ready.current = true;
         if (quiet) turnUp();
@@ -385,13 +391,18 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
   const origin = typeof window === "undefined" ? "" : window.location.origin;
   const liked = isLiked(current.id);
   const ctl = "inline-flex size-10 items-center justify-center rounded-full text-white transition hover:bg-white/10 disabled:opacity-35 disabled:hover:bg-transparent";
+  const toggle = () => {
+    command(playing ? "pauseVideo" : "playVideo");
+    setPlaying(!playing);
+  };
+  const PlayIcon = playing ? Pause : Play;
 
   return (
-    <div>
-      {/* Minimized: a 200 x 200 video window (YouTube's smallest allowed size) that keeps playing. */}
+    <div className={mini ? "flex items-stretch gap-3" : ""}>
+      {/* Minimized (the island): the player shrinks to 200 x 200, YouTube's smallest allowed size, and keeps playing. */}
       <div
         data-media
-        className={`overflow-hidden rounded-xl bg-black ${mediaHeight ? "w-full" : `transition-all duration-500 ${mini ? "size-[200px]" : "aspect-video min-h-[200px] w-full"}`}`}
+        className={`overflow-hidden bg-black ${mediaHeight ? "w-full rounded-xl" : `transition-all duration-500 ${mini ? "size-[200px] shrink-0 rounded-[1.75rem]" : "aspect-video min-h-[200px] w-full rounded-xl"}`}`}
         style={mediaHeight ? { height: mediaHeight } : undefined}
       >
         <iframe
@@ -408,6 +419,9 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
         <button type="button" className={ctl} onClick={prev} disabled={!hasPrev} aria-label="Previous song">
           <SkipBack aria-hidden size={18} />
         </button>
+        <button type="button" className={ctl} onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
+          <PlayIcon aria-hidden size={18} />
+        </button>
         <button type="button" className={ctl} onClick={next} aria-label="Next song">
           <SkipForward aria-hidden size={18} />
         </button>
@@ -416,6 +430,41 @@ function SongPlayer({ mini, mediaHeight }: { mini: boolean; mediaHeight?: number
           <Heart aria-hidden size={18} className={liked ? "fill-white text-white" : ""} />
         </button>
       </div>
+      {mini && (
+        <div className="flex min-w-0 flex-1 flex-col py-1.5 pr-1">
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex items-center gap-2 text-[11px] font-medium tracking-wide text-ink-soft uppercase">
+              {playing ? <Equalizer /> : <Pause aria-hidden size={12} />} {playing ? "Playing" : "Paused"}
+            </span>
+            <button type="button" onClick={stop} className="-mt-1 -mr-1 inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-white" aria-label="Close player" title="Close">
+              <X aria-hidden size={16} />
+            </button>
+          </div>
+          <button type="button" onClick={() => setView("small")} className="mt-1.5 min-w-0 text-left" aria-label={`Open the full player: ${current.title} by ${current.artist}`}>
+            <span className="line-clamp-2 text-sm leading-snug font-semibold text-white">{current.title}</span>
+            <span className="mt-0.5 block truncate text-xs text-ink-soft">{current.artist}</span>
+          </button>
+          <div className="mt-auto flex items-center justify-between">
+            <button type="button" className="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10 disabled:opacity-35" onClick={prev} disabled={!hasPrev} aria-label="Previous song">
+              <SkipBack aria-hidden size={17} />
+            </button>
+            <button type="button" className="inline-flex size-11 items-center justify-center rounded-full bg-white text-black transition active:scale-95" onClick={toggle} aria-label={playing ? "Pause" : "Play"}>
+              <PlayIcon aria-hidden size={19} className={playing ? "" : "ml-0.5"} />
+            </button>
+            <button type="button" className="inline-flex size-9 items-center justify-center rounded-full text-white hover:bg-white/10" onClick={next} aria-label="Next song">
+              <SkipForward aria-hidden size={17} />
+            </button>
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-white" onClick={() => toggleLike(current)} aria-pressed={liked} aria-label={liked ? "Remove from Liked songs" : "Add to Liked songs"}>
+              <Heart aria-hidden size={16} className={liked ? "fill-white text-white" : ""} />
+            </button>
+            <button type="button" className="inline-flex size-8 items-center justify-center rounded-full text-ink-soft hover:bg-white/10 hover:text-white" onClick={() => setView("small")} aria-label="Open the full player" title="Open">
+              <Maximize2 aria-hidden size={15} />
+            </button>
+          </div>
+        </div>
+      )}
       {view === "big" && !mini && queue.length > 0 && (
         <div className="mt-1 border-t border-white/10 pt-2">
           <p className="px-2 pb-1 text-xs font-medium tracking-wide text-ink-soft uppercase">Up next</p>

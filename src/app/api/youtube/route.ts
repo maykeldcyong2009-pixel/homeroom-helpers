@@ -8,12 +8,13 @@
  *   op=comments&id=ID&page=TOKEN  -> VideoPage<CommentItem>
  *   op=music-top&page=TOKEN       -> VideoPage<Song>   (Music tab)
  *   op=music-search&q=...         -> VideoPage<Song>
- *   op=music-artist&id=CHANNEL    -> { items: Song[] }
+ *   op=music-genre&g=GENRE_ID     -> VideoPage<Song>
+ *   op=music-artist&id=CHANNEL&n=NAME -> { items: Song[] }
  *   op=music-like&artist=NAME&id=CHANNEL -> { items: Song[] }
  */
 import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
 import {
-  artistSongs, channelPage, homeFeed, musicSearch, musicTop, relatedVideos, searchVideos, similarSongs, videoComments,
+  artistSongs, channelPage, homeFeed, musicSearch, musicTop, musicGenre, relatedVideos, searchVideos, similarSongs, videoComments,
   videoDetails, YouTubeError, youtubeKey,
 } from "@/lib/server/youtube";
 
@@ -54,6 +55,8 @@ export async function GET(req: Request) {
       case "comments":
         if (!ID.test(id)) return Response.json({ error: "Bad video id." }, { status: 400 });
         return Response.json(await videoComments(id, page));
+      case "music-genre":
+        return Response.json(await musicGenre((p.get("g") ?? "").slice(0, 20), page));
       case "music-top":
         return Response.json(await musicTop(page));
       case "music-search": {
@@ -63,7 +66,7 @@ export async function GET(req: Request) {
       }
       case "music-artist":
         if (!ID.test(id)) return Response.json({ error: "Bad artist id." }, { status: 400 });
-        return Response.json({ items: await artistSongs(id) });
+        return Response.json({ items: await artistSongs(id, (p.get("n") ?? "").trim().slice(0, 80) || undefined) });
       case "music-like": {
         const artist = p.get("artist")?.trim() ?? "";
         if (artist.length < 1 || artist.length > 80) return Response.json({ items: [] });

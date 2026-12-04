@@ -167,7 +167,7 @@ export function MusicProvider({ children }: { children: ReactNode }) {
     // Queue finished: keep going with more from the same artist.
     if (!isSong(current) || !current.channelId) return;
     const cur = current;
-    fetch(`/api/youtube?op=music-artist&id=${encodeURIComponent(cur.channelId)}`)
+    fetch(`/api/youtube?op=music-artist&id=${encodeURIComponent(cur.channelId)}&n=${encodeURIComponent(cur.artist.split(/\s*,\s*/)[0])}`)
       .then((r) => (r.ok ? r.json() : { items: [] }))
       .then((j: { items?: Song[] }) => {
         const heard = new Set([cur.id, ...played.map((s) => s.id)]);

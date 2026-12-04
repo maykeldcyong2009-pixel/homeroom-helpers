@@ -203,30 +203,48 @@ function HomeView({ genre }: { genre: string }) {
           );
         })}
       </div>
-      {g.id === "" ? <ForYou /> : g.id === "top" ? <SongPage title="Top songs right now" params={{ op: "music-top" }} numbered /> : <SongPage title={g.label} params={{ op: "music-search", q: g.query }} />}
+      {g.id === "" ? <ForYou /> : g.id === "top" ? <SongPage title="Top songs right now" params={{ op: "music-top" }} numbered /> : <SongPage title={g.label} params={{ op: "music-genre", g: g.id }} />}
     </>
   );
 }
 
-function ForYou() {
-  const { recent } = useMusic();
-  // The last two different artists you played (main artist only).
-  const artists: Song[] = [];
-  for (const r of recent) {
-    if (!isSong(r) || !r.artist) continue;
-    const main = mainArtist(r);
-    if (!artists.some((x) => x.artist === main)) artists.push({ ...r, artist: main });
-    if (artists.length === 2) break;
+/** The first `n` different main artists in a list of songs. */
+function artistsOf(list: Song[], n: number, skip: string[] = []): Song[] {
+  const out: Song[] = [];
+  for (const s of list) {
+    if (!s.artist) continue;
+    const main = mainArtist(s);
+    if (skip.includes(main) || out.some((x) => x.artist === main)) continue;
+    out.push({ ...s, artist: main });
+    if (out.length === n) break;
   }
+  return out;
+}
+
+function ForYou() {
+  const { recent, liked } = useMusic();
+  // Songs like the ones you liked come first, then like what you played lately.
+  const fromLikes = artistsOf(liked, 2);
+  const fromPlays = artistsOf(recent.filter(isSong), 2, fromLikes.map((a) => a.artist));
+  const shelves: Array<{ a: Song; why: string }> = [];
+  for (let i = 0; i < 2; i++) {
+    if (fromLikes[i]) shelves.push({ a: fromLikes[i], why: "Because you liked" });
+    if (fromPlays[i]) shelves.push({ a: fromPlays[i], why: "Because you listened to" });
+  }
+  const more = fromLikes[0] ?? fromPlays[0];
   return (
     <div className="flex flex-col gap-9">
       {recent.length > 0 && <JumpBackIn items={recent.slice(0, 8)} />}
-      {artists[0] && <SongRowFetch key={`like:${artists[0].artist}`} title={`Because you listened to ${artists[0].artist}`} params={{ op: "music-like", artist: artists[0].artist, id: artists[0].channelId }} />}
-      {artists[0]?.channelId && <SongRowFetch key={`more:${artists[0].channelId}`} title={`More from ${artists[0].artist}`} href={artistHref(artists[0])} params={{ op: "music-artist", id: artists[0].channelId }} />}
-      {artists[1] && <SongRowFetch key={`like:${artists[1].artist}`} title={`Because you listened to ${artists[1].artist}`} params={{ op: "music-like", artist: artists[1].artist, id: artists[1].channelId }} />}
-      {!artists.length && (
+      {shelves.slice(0, 1).map(({ a, why }) => (
+        <SongRowFetch key={`like:${a.artist}`} title={`${why} ${a.artist}`} params={{ op: "music-like", artist: a.artist, id: a.channelId }} />
+      ))}
+      {more?.channelId && <SongRowFetch key={`more:${more.channelId}`} title={`More from ${more.artist}`} href={artistHref(more)} params={{ op: "music-artist", id: more.channelId, n: more.artist }} />}
+      {shelves.slice(1, 3).map(({ a, why }) => (
+        <SongRowFetch key={`like:${a.artist}`} title={`${why} ${a.artist}`} params={{ op: "music-like", artist: a.artist, id: a.channelId }} />
+      ))}
+      {!shelves.length && (
         <p className="rounded-2xl border border-white/10 bg-panel/50 px-5 py-4 text-sm text-ink-soft">
-          Play a few songs and this page fills up with music like what you listen to.
+          Play or like a few songs (tap the heart) and this page fills up with music like what you enjoy.
         </p>
       )}
       <SongPage title="Top songs right now" params={{ op: "music-top" }} numbered limit={10} moreHref="/music?g=top" />
@@ -353,11 +371,11 @@ function ArtistView({ id, name }: { id: string; name: string }) {
   const [error, setError] = useState("");
   const { playSong } = useMusic();
   useEffect(() => {
-    yt<{ items: Song[] }>({ op: "music-artist", id }).then(
+    yt<{ items: Song[] }>({ op: "music-artist", id, n: name }).then(
       (r) => setSongs(r.items),
       (e: Error) => setError(e.message),
     );
-  }, [id]);
+  }, [id, name]);
   const artist = name || songs?.[0]?.artist || "Artist";
   return (
     <div className="flex flex-col gap-8">
@@ -384,7 +402,7 @@ function ArtistView({ id, name }: { id: string; name: string }) {
         </div>
       </div>
       <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-semibold text-white sm:text-xl">Latest songs</h2>
+        <h2 className="text-lg font-semibold text-white sm:text-xl">Songs</h2>
         {error ? <ErrorBox message={error} /> : songs ? songs.length ? <SongList songs={songs} /> : <p className="text-sm text-ink-soft">No songs found for this artist.</p> : <ListSkeleton />}
       </section>
       {artist !== "Artist" && <SongRowFetch title="Fans also like" params={{ op: "music-like", artist, id }} />}
@@ -450,7 +468,7 @@ function SongList({ songs, numbered }: { songs: Song[]; numbered?: boolean }) {
             </span>
             <button data-plays-music onClick={() => playSong(s, songs)} className="shrink-0" aria-label={`Play ${s.title} by ${s.artist}`}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
-              <img src={s.thumb} alt="" loading="lazy" className="h-11 w-[4.5rem] rounded-md object-cover" />
+              <img src={s.thumb} alt="" loading="lazy" className="size-11 rounded-md object-cover" />
             </button>
             <span className="min-w-0 flex-1">
               <button data-plays-music onClick={() => playSong(s, songs)} tabIndex={-1} className={`block max-w-full truncate text-left font-medium ${playing ? "text-blue-300" : "text-white"}`}>

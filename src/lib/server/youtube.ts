@@ -6,7 +6,7 @@
  */
 import type { ChannelInfo, CommentItem, VideoCard, VideoDetails, VideoPage } from "@/lib/shared/youtube";
 import { formatDuration, VIDEO_TOPICS } from "@/lib/shared/youtube";
-import { artistsIn, durationSeconds, NOT_A_SONG, parseSongTitle, type Song } from "@/lib/shared/music";
+import { artistsIn, durationSeconds, isAudioOnly, MUSIC_GENRES, NOT_A_SONG, parseArtTrack, parseSongTitle, type Song } from "@/lib/shared/music";
 import { sharedGet, sharedPut } from "./sharedCache";
 
 export const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
@@ -257,7 +257,10 @@ export async function videoComments(id: string, pageToken?: string): Promise<Vid
 const MUSIC_CATEGORY = "10";
 
 function toSong(v: RawVideo): Song {
-  const { artist, song } = parseSongTitle(v.snippet?.title ?? "", v.snippet?.channelTitle ?? "");
+  const title = v.snippet?.title ?? "";
+  const channel = v.snippet?.channelTitle ?? "";
+  const art = parseArtTrack(v.snippet?.description ?? "", title, channel);
+  const { artist, song } = art ? { artist: art.artists.slice(0, 3).join(", "), song: art.song } : parseSongTitle(title, channel);
   return {
     id: v.id,
     title: song.slice(0, 150),
@@ -268,60 +271,133 @@ function toSong(v: RawVideo): Song {
   };
 }
 
+const audioOnly = (v: RawVideo) =>
+  isAudioOnly({ title: v.snippet?.title ?? "", channel: v.snippet?.channelTitle ?? "", description: v.snippet?.description });
+
 /**
- * Songs only: no live streams, shorts (under a minute) or compilations, and
- * nothing over 15 minutes unless `long` is allowed (study mixes).
+ * Songs only: audio versions (no music videos), no live streams, shorts
+ * (under a minute) or compilations, and nothing over 15 minutes unless `long`
+ * is allowed (study mixes). Repeats of the same song are dropped.
  */
-const songsOf = (list: RawVideo[], long = false) =>
-  list
-    .filter((v) => v.snippet?.liveBroadcastContent !== "live" && !NOT_A_SONG.test(v.snippet?.title ?? ""))
+const songsOf = (list: RawVideo[], long = false) => {
+  const seen = new Set<string>();
+  return list
+    .filter((v) => v.snippet?.liveBroadcastContent !== "live" && !NOT_A_SONG.test(v.snippet?.title ?? "") && audioOnly(v))
     .map(toSong)
     .filter((s) => {
       const secs = durationSeconds(s.duration) ?? 0;
-      return secs >= 60 && (long || secs <= 15 * 60);
+      const key = `${s.artist.split(",")[0].trim().toLowerCase()}|${s.title.toLowerCase()}`;
+      if (seen.has(key) || secs < 60 || (!long && secs > 15 * 60)) return false;
+      seen.add(key);
+      return true;
     });
+};
 
-/** The YouTube music chart (1 quota unit). */
+/** Words that pull YouTube's automatic song uploads (audio with the album cover) to the top of a search. */
+const AUDIO_HINT = '"Provided to YouTube by"';
+
+/** A music search for audio versions only (100 quota units). `days`: only songs out in the last N days. */
+async function audioSearch(
+  q: string,
+  opts: { pageToken?: string; max?: number; popular?: boolean; days?: number; topic?: string } = {},
+): Promise<{ list: RawVideo[]; next?: string }> {
+  const { ids, next } = await searchIds({
+    q: `${q} ${AUDIO_HINT}`.trim().slice(0, 300),
+    videoCategoryId: MUSIC_CATEGORY,
+    maxResults: String(opts.max ?? 40),
+    pageToken: opts.pageToken,
+    order: opts.popular ? "viewCount" : undefined,
+    topicId: opts.topic,
+    publishedAfter: opts.days ? new Date(Math.floor(Date.now() / 86400_000 - opts.days) * 86400_000).toISOString() : undefined,
+  });
+  return { list: await videosById(ids), next };
+}
+
+/** Top songs: the most-played songs that came out in the last six weeks (100 units, cached 6 hours). */
 export async function musicTop(pageToken?: string): Promise<VideoPage<Song>> {
-  return cached(`music-top:${REGION()}:${pageToken ?? ""}`, 3 * 3600, async () => {
-    const data = await api<{ items?: RawVideo[]; nextPageToken?: string }>("videos", {
-      part: "snippet,contentDetails,statistics,status",
-      chart: "mostPopular",
-      videoCategoryId: MUSIC_CATEGORY,
-      regionCode: REGION(),
-      maxResults: "25",
-      pageToken,
-    });
-    return { items: songsOf((data.items ?? []).filter((v) => v.status?.embeddable !== false)), next: data.nextPageToken };
+  return cached(`music-top5:${REGION()}:${pageToken ?? ""}`, 6 * 3600, async () => {
+    const { list, next } = await audioSearch("", { pageToken, popular: true, days: 45 });
+    return { items: songsOf(list), next };
   });
 }
 
-/** Search music videos (100 quota units, cached 6 hours). Long mixes are kept for study music. */
+/** A genre chip: its most-played songs (from the last two years for current genres). */
+export async function musicGenre(id: string, pageToken?: string): Promise<VideoPage<Song>> {
+  const g = MUSIC_GENRES.find((x) => x.id === id && (x.query || x.topic));
+  if (!g) return { items: [] };
+  return cached(`music-genre4:${id}:${pageToken ?? ""}`, 12 * 3600, async () => {
+    const { list, next } = await audioSearch(g.query ?? "", { pageToken, popular: !g.bestMatch, topic: g.topic, days: g.timeless ? undefined : 730 });
+    return { items: songsOf(list, true), next };
+  });
+}
+
+/** Search songs (audio versions only; 100 quota units, cached 6 hours). Long mixes are kept for study music. */
 export async function musicSearch(q: string, pageToken?: string): Promise<VideoPage<Song>> {
   const query = q.trim().slice(0, 100);
-  return cached(`music-search:${query.toLowerCase()}:${pageToken ?? ""}`, 6 * 3600, async () => {
-    const { ids, next } = await searchIds({ q: query, videoCategoryId: MUSIC_CATEGORY, pageToken });
-    return { items: songsOf(await videosById(ids), true), next };
+  return cached(`music-search4:${query.toLowerCase()}:${pageToken ?? ""}`, 6 * 3600, async () => {
+    const { list, next } = await audioSearch(query, { pageToken });
+    return { items: songsOf(list, true), next };
   });
-}
-
-/** An artist's newest songs, from their channel (2 quota units). */
-export async function artistSongs(channelId: string): Promise<Song[]> {
-  return cached(`music-artist:${channelId}`, 6 * 3600, async () => songsOf(await channelUploads(channelId, 40)));
 }
 
 /**
- * "Because you listened to ...": songs by artists this artist works with.
- * We read the artist's own songs (their channel, 2 units, or a search) for the
- * names they feature with, then search those artists (100 units). Cached for a
- * day and shared by everyone, so each artist costs this once a day at most.
+ * An artist's songs (audio versions only). Their channel's uploads cost 2
+ * units; when those are mostly music videos, a search by name fills in.
+ */
+export async function artistSongs(channelId: string, name?: string): Promise<Song[]> {
+  return cached(`music-artist4:${channelId}`, 12 * 3600, async () => {
+    // Topic channels (YouTube's automatic artist pages) don't share their uploads: search by name instead.
+    let songs = songsOf(await channelUploads(channelId, 50).catch(() => []));
+    if (songs.length < 8 && name) {
+      const lower = name.toLowerCase();
+      const { list } = await audioSearch(`"${name.replace(/"/g, "")}"`, { popular: true });
+      const more = songsOf(list).filter((s) => s.artist.toLowerCase().includes(lower));
+      const have = new Set(songs.map((s) => s.title.toLowerCase()));
+      songs = [...songs, ...more.filter((s) => !have.has(s.title.toLowerCase()))];
+    }
+    return songs.slice(0, 40);
+  });
+}
+
+/**
+ * Artists similar to `name`, from Deezer's free public artist data (no key;
+ * only artist names are used, to choose whose songs to look up). Cached a week.
+ */
+async function relatedArtists(name: string): Promise<string[]> {
+  return cached(`related-artists:${name.toLowerCase()}`, 7 * 86400, async () => {
+    try {
+      const get = async (url: string) => {
+        const r = await fetch(url, { signal: AbortSignal.timeout(6000), headers: { accept: "application/json" } });
+        return r.ok ? ((await r.json()) as { data?: Array<{ id?: number; name?: string; nb_fan?: number }> }) : {};
+      };
+      const found = await get(`https://api.deezer.com/search/artist?limit=1&q=${encodeURIComponent(name)}`);
+      const id = found.data?.[0]?.id;
+      if (!id) return [];
+      const rel = await get(`https://api.deezer.com/artist/${id}/related?limit=12`);
+      return (rel.data ?? [])
+        .sort((a, b) => (b.nb_fan ?? 0) - (a.nb_fan ?? 0))
+        .flatMap((a) => (a.name && a.name.length <= 40 ? [a.name] : []));
+    } catch {
+      return [];
+    }
+  });
+}
+
+/**
+ * "Because you liked / listened to ...": songs by artists similar to this one
+ * (Deezer's related artists), or else by artists this artist works
+ * with. We read the artist's own songs for the names they feature with, then
+ * search those artists' songs (100 units). Cached for a day and shared by
+ * everyone, so each artist costs this once a day at most.
  */
 export async function similarSongs(artist: string, channelId?: string): Promise<Song[]> {
   const name = artist.trim().slice(0, 80);
   const lower = name.toLowerCase();
-  return cached(`music-like3:${lower}`, 24 * 3600, async () => {
-    let own = channelId ? await artistSongs(channelId).catch(() => []) : [];
-    if (own.length < 5) own = [...own, ...(await musicSearch(name)).items];
+  return cached(`music-like7:${lower}`, 24 * 3600, async () => {
+    const similar = (await relatedArtists(name)).filter((a) => !a.toLowerCase().includes(lower)).slice(0, 8);
+    if (similar.length >= 3) return peerSongs(similar, name);
+    let own = channelId ? await artistSongs(channelId, name).catch(() => []) : [];
+    if (own.length < 5) own = [...own, ...(await musicSearch(`"${name.replace(/"/g, "")}"`)).items];
     const count = new Map<string, { name: string; n: number }>();
     for (const s of own) {
       for (const a of artistsIn(s)) {
@@ -333,21 +409,23 @@ export async function similarSongs(artist: string, channelId?: string): Promise<
       }
     }
     const peers = [...count.values()].sort((a, b) => b.n - a.n).slice(0, 6).map((p) => p.name);
-    if (!peers.length) return [];
-    const q = `${peers.map((p) => `"${p.replace(/"/g, "")}"`).join("|")} -"${name.replace(/"/g, "")}"`;
-    const { ids } = await searchIds({ q: q.slice(0, 200), videoCategoryId: MUSIC_CATEGORY, maxResults: "30" });
-    // At most two songs per main artist, no repeats, and none by the artist you listened to.
-    const per = new Map<string, number>();
-    const seen = new Set<string>();
-    return songsOf(await videosById(ids)).filter((s) => {
-      if (s.artist.toLowerCase().includes(lower)) return false;
-      const main = s.artist.split(",")[0].trim().toLowerCase();
-      const key = `${main}|${s.title.toLowerCase()}`;
-      if (seen.has(key)) return false;
-      seen.add(key);
-      const n = per.get(main) ?? 0;
-      per.set(main, n + 1);
-      return n < 2;
-    });
+    return peerSongs(peers, name);
+  });
+}
+
+/** The most-played songs by any of `peers` (one search, 100 units), at most two per artist, none by `name`. */
+async function peerSongs(peers: string[], name: string): Promise<Song[]> {
+  if (!peers.length) return [];
+  const lower = name.toLowerCase();
+  const q = `(${peers.map((p) => `"${p.replace(/"/g, "")}"`).join("|")}) -"${name.replace(/"/g, "")}"`;
+  const { list } = await audioSearch(q, { popular: true });
+  // At most two songs per main artist, no repeats, and none by the artist you liked.
+  const per = new Map<string, number>();
+  return songsOf(list).filter((s) => {
+    if (s.artist.toLowerCase().includes(lower)) return false;
+    const main = s.artist.split(",")[0].trim().toLowerCase();
+    const n = per.get(main) ?? 0;
+    per.set(main, n + 1);
+    return n < 2;
   });
 }
