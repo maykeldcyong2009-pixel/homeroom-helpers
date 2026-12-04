@@ -1,4 +1,4 @@
-import { ArrowRight, Columns2 } from "lucide-react";
+import { ArrowRight, Columns2, Gamepad2 } from "lucide-react";
 import Link from "next/link";
 import { Footer } from "@/components/Footer";
 import { HomeHelpers } from "@/components/HomeHelpers";
@@ -53,6 +53,23 @@ export default function HomePage() {
             ))}
           </ul>
         </section>
+
+        {/* Games */}
+        <Link
+          href="/games"
+          className="chalkboard group flex flex-col items-start gap-4 rounded-2xl p-6 transition hover:-translate-y-0.5 sm:flex-row sm:items-center"
+        >
+          <span aria-hidden className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-600 to-fuchsia-600 text-white">
+            <Gamepad2 size={24} strokeWidth={1.75} />
+          </span>
+          <span className="flex-1">
+            <span className="block text-lg font-semibold text-white">Need a brain break?</span>
+            <span className="block text-sm text-ink-soft">Typing practice, word puzzles, math sprints and more quick games.</span>
+          </span>
+          <span className="btn btn-pencil">
+            Play games <ArrowRight aria-hidden size={18} className="transition group-hover:translate-x-0.5" />
+          </span>
+        </Link>
 
         {/* Helper grid */}
         <section aria-labelledby="helpers-title" className="flex flex-col gap-4">

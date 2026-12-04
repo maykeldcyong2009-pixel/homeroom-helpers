@@ -44,7 +44,11 @@
     "workersai:*guard*", "workersai:*lora*", "workersai:*clairic*", "workersai:*clef*", "workersai:*phonellm*",
     "workersai:*eurollm*", "workersai:*apertus*", "workersai:*inkling*", "workersai:*glm-5*", "workersai:*deepseek-v4*",
     "workersai:*llama-3.2-11b-vision*",
-    "groq:*whisper*", "groq:*tts*", "groq:*guard*", "groq:*playai*", "groq:*orpheus*", "groq:*compound*"
+    "groq:*whisper*", "groq:*tts*", "groq:*guard*", "groq:*playai*", "groq:*orpheus*", "groq:*compound*",
+    "gemini:*antigravity*", "gemini:*deep-research*", "gemini:*transcribe*", "gemini:*lyria*", "gemini:*nano-banana*",
+    "gemini:gemini-2.5-*", "gemini:gemini-omni-*", "gemini:gemini-4-argon", "gemini:gemini-4-carbon", "gemini:gemini-4-neon",
+    "nvidia:*starcoder*", "nvidia:google/gemma-3-12b-it", "nvidia:google/gemma-3-4b-it", "nvidia:minimaxai/minimax-m3.1-flash",
+    "openrouter:*toolcall*"
   ],
 
   "helpers": [

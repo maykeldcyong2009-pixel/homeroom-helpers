@@ -33,7 +33,14 @@ Most study chat tools need an account or a paid plan, and the free model offers 
 - **Subjects:** Math, Writing, Science, History and Coding. Each one adds teaching instructions and starter questions.
 - **Study Kit:** a focus timer, flashcards ("Make flashcard" from any answer) and a notebook ("Save to notebook"). All of it is kept in the browser.
 - **Busy handling:** a rate-limited Helper shows as Busy, with one-tap "Switch to …" buttons that re-ask the question.
-- **Design:** a dark night sky with interactive stars, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
+- **Games (`/games`):** quick brain breaks, with best scores kept in the browser:
+  - **Star Typer:** a 30 s / 60 s typing test (WPM, accuracy and "keys to practice") plus Meteor words, where you type falling words to zap them.
+  - **Word Orbit:** find a hidden 5-letter word in 6 guesses.
+  - **Fusion:** slide and fuse numbers up to 2048.
+  - **Comet Trail:** steer a growing comet to collect stardust.
+  - **Star Pairs:** a memory card game.
+  - **Math Sprint:** 60 seconds of arithmetic that gets harder as you go.
+- **Design:** a deep purple night sky with interactive stars, a constellation logo, Geist font and simple line icons. Built mobile-first with keyboard support and reduced-motion support.
 
 > The visible site never uses the word "AI". Models are always called "Helpers", and provider model names are scrubbed (for example, "Mistral AI" becomes "Mistral").
 
@@ -194,8 +201,10 @@ State is in memory. That's fine for one server; for several instances, move `sta
 
 ```
 helpers.json                 admin config
-src/app/                     pages (/, /chat, /compare) + API routes
-src/components/              UI (HelperCard, HelperGrid, ChatView, CompareView, study/…)
+src/app/                     pages (/, /chat, /compare, /games/*) + API routes
+src/components/              UI (HelperCard, HelperGrid, ChatView, CompareView, study/…, games/…)
+src/lib/games/               game rules and word lists (pure, unit tested)
+public/games/words5.txt      5-letter words accepted in Word Orbit
 src/lib/shared/              types + subjects (safe for browser and server)
 src/lib/server/              providers, registry, status, prompts, answer + autoPick (server only)
 src/lib/client/              hooks: helper list, localStorage store, settings, streaming
@@ -208,8 +217,10 @@ docs/screenshots/            images for this README
 - `npm run dev`: development server
 - `npm run build` / `npm start`: production
 - `npm run lint`: ESLint
-- `npm test`: unit tests (settings, Team mode, Auto-pick routing) against fake providers
+- `npm test`: unit tests (settings, Team mode, Auto-pick routing against fake providers, and the game rules)
 
 ## License
 
 [MIT](LICENSE) © 2026 Maykel Calvo
+
+The Word Orbit guess list comes from [an-array-of-english-words](https://github.com/words/an-array-of-english-words) (MIT, see `public/games/words5-LICENSE.txt`).

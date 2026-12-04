@@ -1,6 +1,6 @@
 "use client";
 /** Top bar: logo, page links and the Study Kit button. */
-import { Columns2, House, MessageSquare } from "lucide-react";
+import { Columns2, Gamepad2, House, MessageSquare } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Logo } from "./Logo";
@@ -10,6 +10,7 @@ const LINKS = [
   { href: "/", label: "Home", Icon: House },
   { href: "/chat", label: "Study", Icon: MessageSquare },
   { href: "/compare", label: "Compare", Icon: Columns2 },
+  { href: "/games", label: "Games", Icon: Gamepad2 },
 ];
 
 export function Header() {
