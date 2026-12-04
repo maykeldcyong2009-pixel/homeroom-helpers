@@ -319,7 +319,7 @@ export async function artistSongs(channelId: string): Promise<Song[]> {
 export async function similarSongs(artist: string, channelId?: string): Promise<Song[]> {
   const name = artist.trim().slice(0, 80);
   const lower = name.toLowerCase();
-  return cached(`music-like2:${lower}`, 24 * 3600, async () => {
+  return cached(`music-like3:${lower}`, 24 * 3600, async () => {
     let own = channelId ? await artistSongs(channelId).catch(() => []) : [];
     if (own.length < 5) own = [...own, ...(await musicSearch(name)).items];
     const count = new Map<string, { name: string; n: number }>();
@@ -336,14 +336,18 @@ export async function similarSongs(artist: string, channelId?: string): Promise<
     if (!peers.length) return [];
     const q = `${peers.map((p) => `"${p.replace(/"/g, "")}"`).join("|")} -"${name.replace(/"/g, "")}"`;
     const { ids } = await searchIds({ q: q.slice(0, 200), videoCategoryId: MUSIC_CATEGORY, maxResults: "30" });
-    // At most three songs per artist, and none by the artist you listened to.
+    // At most two songs per main artist, no repeats, and none by the artist you listened to.
     const per = new Map<string, number>();
+    const seen = new Set<string>();
     return songsOf(await videosById(ids)).filter((s) => {
-      const a = s.artist.toLowerCase();
-      if (a.includes(lower)) return false;
-      const n = per.get(a) ?? 0;
-      per.set(a, n + 1);
-      return n < 3;
+      if (s.artist.toLowerCase().includes(lower)) return false;
+      const main = s.artist.split(",")[0].trim().toLowerCase();
+      const key = `${main}|${s.title.toLowerCase()}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      const n = per.get(main) ?? 0;
+      per.set(main, n + 1);
+      return n < 2;
     });
   });
 }
