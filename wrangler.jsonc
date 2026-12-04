@@ -23,6 +23,13 @@
 	// free daily allowance). Remove this to turn the Cloudflare Helpers off.
 	"ai": { "binding": "AI" },
 	"observability": { "enabled": true },
+	// Rate limits shared by every copy of the Worker (per visitor IP, per minute).
+	// See allowShared() in src/lib/server/rateLimit.ts. namespace_id is any number unique in the account.
+	"ratelimits": [
+		{ "name": "CHAT_LIMIT", "namespace_id": "4101", "simple": { "limit": 20, "period": 60 } },
+		{ "name": "API_LIMIT", "namespace_id": "4102", "simple": { "limit": 120, "period": 60 } },
+		{ "name": "SEARCH_LIMIT", "namespace_id": "4103", "simple": { "limit": 20, "period": 60 } }
+	],
 	// The provider keys are secrets, never vars:
 	//   npx wrangler secret put NVIDIA_API_KEY
 	//   npx wrangler secret put OPENROUTER_API_KEY

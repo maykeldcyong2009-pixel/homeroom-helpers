@@ -30,3 +30,39 @@ export function allowRequest(key: string, perMinute: number, cost = 1): boolean 
   }
   return true;
 }
+
+/**
+ * Cloudflare's rate limiter (the `ratelimits` bindings in wrangler.jsonc) is
+ * shared by every copy of the Worker in a Cloudflare location, so a script
+ * can't get around it by hitting a fresh instance. Off Workers, or if the
+ * binding is missing, this falls back to the in-memory limiter above.
+ */
+interface RateLimiter {
+  limit(opts: { key: string }): Promise<{ success: boolean }>;
+}
+
+export type LimitName = "CHAT_LIMIT" | "API_LIMIT" | "SEARCH_LIMIT";
+
+async function binding(name: LimitName): Promise<RateLimiter | null> {
+  try {
+    const { getCloudflareContext } = await import("@opennextjs/cloudflare");
+    const env = getCloudflareContext().env as unknown as Record<string, unknown>;
+    const b = env[name] as RateLimiter | undefined;
+    return b && typeof b.limit === "function" ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Both limiters must agree: the local one (exact) and Cloudflare's shared one. */
+export async function allowShared(name: LimitName, req: Request, perMinute: number): Promise<boolean> {
+  const who = visitorKey(req);
+  if (!allowRequest(`${name}:${who}`, perMinute)) return false;
+  const b = await binding(name);
+  if (!b) return true;
+  try {
+    return (await b.limit({ key: who })).success;
+  } catch {
+    return true; // never lock everyone out because the limiter had a hiccup
+  }
+}

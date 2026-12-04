@@ -51,12 +51,17 @@ export function applyEvent(m: UiMessage, e: StreamEvent): UiMessage {
 
 /** Conversation -> API payload (drops failed answers and inline scratch work). */
 export function toApiHistory(messages: UiMessage[]): ChatMessage[] {
-  return messages
-    .filter((m) => m.role === "user" || (m.status !== "error" && m.content.trim()))
-    .map((m) => ({
+  const kept = messages.filter((m) => m.role === "user" || (m.status !== "error" && m.content.trim()));
+  // Only the newest pictures are sent (the server ignores older ones; they live on as picture notes).
+  let newest = -1;
+  kept.forEach((m, i) => {
+    if (m.role === "user" && m.images?.length) newest = i;
+  });
+  return kept
+    .map((m, i) => ({
       role: m.role,
       content: m.role === "assistant" ? splitThinking(m.content).answer.trim() : m.content,
-      ...(m.role === "user" && m.images?.length ? { images: m.images } : {}),
+      ...(m.role === "user" && m.images?.length && i === newest ? { images: m.images } : {}),
       ...(m.role === "user" && m.pictureNotes ? { pictureNotes: m.pictureNotes } : {}),
     }));
 }

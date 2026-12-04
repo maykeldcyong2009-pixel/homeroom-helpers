@@ -1,5 +1,5 @@
 /** The Games section: one entry per mini-game (route /games/<id>). */
-import { ALargeSmall, Building2, CupSoda, Grid2x2, Keyboard, Orbit, Sparkles, SquareStack, Timer, type LucideIcon } from "lucide-react";
+import { ALargeSmall, Building2, CupSoda, Grid2x2, Keyboard, MapPin, Orbit, Sparkles, SquareStack, Timer, type LucideIcon } from "lucide-react";
 
 export interface GameInfo {
   id: GameId;
@@ -12,7 +12,7 @@ export interface GameInfo {
   tint: [string, string];
 }
 
-export type GameId = "typing" | "words" | "fusion" | "comet" | "pairs" | "math" | "forge" | "tycoon" | "cafe";
+export type GameId = "typing" | "words" | "fusion" | "comet" | "pairs" | "math" | "forge" | "tycoon" | "cafe" | "geo";
 
 export const GAMES: GameInfo[] = [
   {
@@ -62,6 +62,14 @@ export const GAMES: GameInfo[] = [
     bestLabel: "correct",
     Icon: Timer,
     tint: ["#626262", "#161616"],
+  },
+  {
+    id: "geo",
+    name: "Pinpoint",
+    blurb: "See a photo of a famous place and drop a pin where you think it is. Closer pins score more.",
+    bestLabel: "points",
+    Icon: MapPin,
+    tint: ["#585858", "#131313"],
   },
   {
     id: "forge",

@@ -17,6 +17,7 @@ const CARD_SCORE: Record<GameId, string[]> = {
   forge: ["forge"],
   tycoon: ["tycoon"],
   cafe: ["cafe"],
+  geo: ["geo"],
 };
 
 export function GamesHub() {

@@ -127,6 +127,11 @@ const stripped = fs.readFileSync(path.join(ROOT, "wrangler.jsonc"), "utf8")
   .split("\n")
   .filter((l) => !l.trim().startsWith("//"))
   .join("\n");
+/** The shared rate limiters, copied as they are. */
+function ratelimits() {
+  return [...stripped.matchAll(/\{\s*"name":\s*"([A-Z_]+)",\s*"namespace_id":\s*"(\d+)",\s*"simple":\s*\{\s*"limit":\s*(\d+),\s*"period":\s*(10|60)\s*\}\s*\}/g)]
+    .map((m) => ({ name: m[1], namespace_id: m[2], simple: { limit: Number(m[3]), period: Number(m[4]) } }));
+}
 const kv = stripped.match(/"binding":\s*"HH_CACHE",\s*"id":\s*"([0-9a-f]{32})"/);
 const config = {
   $schema: "node_modules/wrangler/config-schema.json",
@@ -138,6 +143,7 @@ const config = {
   rules: [{ type: "Data", globs: ["**/*.bin"], fallthrough: true }],
   ...(kv ? { kv_namespaces: [{ binding: "HH_CACHE", id: kv[1] }] } : {}),
   ...(/"ai":\s*\{\s*"binding":\s*"AI"/.test(stripped) ? { ai: { binding: "AI" } } : {}),
+  ...(ratelimits().length ? { ratelimits: ratelimits() } : {}),
   workers_dev: true,
   preview_urls: false,
   observability: { enabled: true },

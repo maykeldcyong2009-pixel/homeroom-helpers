@@ -15,7 +15,7 @@ import { parseSettings } from "@/lib/server/chatSettings";
 import { getConfig } from "@/lib/server/config";
 import { readPictures } from "@/lib/server/pictureReader";
 import { PROVIDERS } from "@/lib/server/providers";
-import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
+import { allowShared } from "@/lib/server/rateLimit";
 import { getHelpers, recordFailure } from "@/lib/server/registry";
 import { markHealthy } from "@/lib/server/status";
 
@@ -25,6 +25,9 @@ const MAX_MESSAGES = 40;
 const MAX_CHARS = 20_000;
 const MAX_IMAGE_CHARS = 6_000_000; // ~4.5 MB image as base64
 const MAX_NOTES = 10_000;
+/** Biggest request we read: the newest pictures plus the text history. */
+const MAX_BODY_BYTES = MAX_IMAGES * MAX_IMAGE_CHARS + 2_000_000;
+const SHORT_ID = /^[A-Za-z0-9:._/@-]{1,160}$/;
 const IMAGE_RE = /^data:image\/(png|jpe?g|webp|gif);base64,[A-Za-z0-9+/=]+$/;
 
 /** Validate and trim the incoming conversation. Returns an error string if invalid. */
@@ -81,15 +84,64 @@ function cleanMessages(raw: unknown): ChatMessage[] | string {
   return merged;
 }
 
+function sameHost(origin: string, req: Request): boolean {
+  try {
+    return new URL(origin).host === (req.headers.get("host") ?? new URL(req.url).host);
+  } catch {
+    return false;
+  }
+}
+
+/** Reads the body as text, giving up (null) once it passes `max` bytes. */
+async function readLimited(req: Request, max: number): Promise<string | null> {
+  if (!req.body) return "";
+  const reader = req.body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    size += value.byteLength;
+    if (size > max) {
+      await reader.cancel().catch(() => {});
+      return null;
+    }
+    parts.push(value);
+  }
+  const all = new Uint8Array(size);
+  let at = 0;
+  for (const p of parts) {
+    all.set(p, at);
+    at += p.byteLength;
+  }
+  return new TextDecoder().decode(all);
+}
+
 export async function POST(req: Request) {
   const config = getConfig();
 
+  if (!(req.headers.get("content-type") ?? "").includes("application/json")) {
+    return Response.json({ error: "Bad request." }, { status: 415 });
+  }
+  // Only this site's own pages may use the chat (stops other sites from
+  // spending the free quota through visitors' browsers).
+  const origin = req.headers.get("origin");
+  if (origin && sameHost(origin, req) === false) return Response.json({ error: "Not allowed." }, { status: 403 });
+  if (Number(req.headers.get("content-length") ?? 0) > MAX_BODY_BYTES) {
+    return Response.json({ error: "That message is too big. Try smaller pictures." }, { status: 413 });
+  }
+
   let body: ChatRequestBody;
   try {
-    body = (await req.json()) as ChatRequestBody;
+    const text = await readLimited(req, MAX_BODY_BYTES);
+    if (text === null) return Response.json({ error: "That message is too big. Try smaller pictures." }, { status: 413 });
+    body = JSON.parse(text) as ChatRequestBody;
+    if (!body || typeof body !== "object" || Array.isArray(body)) throw new Error("not an object");
   } catch {
     return Response.json({ error: "Bad request." }, { status: 400 });
   }
+  const helperId = typeof body.helperId === "string" && SHORT_ID.test(body.helperId) ? body.helperId : "";
+  const subject = typeof body.subject === "string" && SHORT_ID.test(body.subject) ? body.subject : undefined;
 
   const encoder = new TextEncoder();
   const line = (e: StreamEvent) => encoder.encode(JSON.stringify(e) + "\n");
@@ -105,7 +157,7 @@ export async function POST(req: Request) {
       { headers: { "Content-Type": "application/x-ndjson; charset=utf-8", "Cache-Control": "no-store" } },
     );
 
-  if (!allowRequest(visitorKey(req), config.settings.requestsPerMinutePerVisitor)) {
+  if (!(await allowShared("CHAT_LIMIT", req, config.settings.requestsPerMinutePerVisitor))) {
     return errorStream("too_fast");
   }
 
@@ -120,10 +172,10 @@ export async function POST(req: Request) {
       try {
         for await (const event of answer(
           {
-            helperId: String(body.helperId ?? ""),
+            helperId,
             helpers,
             messages: cleaned,
-            subject: body.subject,
+            subject,
             settings,
             maxTokens: config.settings.maxReplyTokens,
             signal: req.signal, // student pressed Stop -> cancel upstream too

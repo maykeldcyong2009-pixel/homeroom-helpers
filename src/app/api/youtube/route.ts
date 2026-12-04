@@ -13,24 +13,30 @@
  *   op=music-artist&id=CHANNEL&n=NAME -> { items: Song[] }
  *   op=music-like&artist=NAME&id=CHANNEL -> { items: Song[] }
  */
-import { allowRequest, visitorKey } from "@/lib/server/rateLimit";
+import { allowShared, visitorKey } from "@/lib/server/rateLimit";
 import {
   artistSongs, audioVersion, channelPage, homeFeed, musicSearch, musicTop, musicGenre, relatedVideos, searchVideos, similarSongs, videoComments,
-  videoDetails, YouTubeError, youtubeKey,
+  videoDetails, YouTubeError, youtubeKey, ytVisitor,
 } from "@/lib/server/youtube";
 
 export const dynamic = "force-dynamic";
 
 const ID = /^[A-Za-z0-9_-]{6,64}$/;
 const TOKEN = /^[A-Za-z0-9_-]{1,100}$/;
+/** Ops whose input is free text or any id, so they can miss the cache and cost a 100-unit search. */
+const SEARCHY = new Set(["search", "music-search", "music-like", "music-artist", "music-audio"]);
 
 export async function GET(req: Request) {
   const p = new URL(req.url).searchParams;
   const op = p.get("op") ?? "status";
   if (op === "status" || !youtubeKey()) return Response.json({ configured: !!youtubeKey() }, { status: op === "status" ? 200 : 503 });
-  if (!allowRequest(`yt:${visitorKey(req)}`, 120)) {
-    return Response.json({ error: "Slow down a little. Try again in a minute." }, { status: 429 });
-  }
+  const slow = () => Response.json({ error: "Slow down a little. Try again in a minute." }, { status: 429, headers: { "Retry-After": "60" } });
+  if (!(await allowShared("API_LIMIT", req, 120))) return slow();
+  if (SEARCHY.has(op) && !(await allowShared("SEARCH_LIMIT", req, 20))) return slow();
+  return ytVisitor.run(visitorKey(req), () => handle(op, p));
+}
+
+async function handle(op: string, p: URLSearchParams): Promise<Response> {
   const page = p.get("page") ?? undefined;
   if (page && !TOKEN.test(page)) return Response.json({ error: "Bad page." }, { status: 400 });
   const id = p.get("id") ?? "";

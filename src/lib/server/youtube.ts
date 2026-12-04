@@ -7,6 +7,7 @@
 import type { ChannelInfo, CommentItem, VideoCard, VideoDetails, VideoPage } from "@/lib/shared/youtube";
 import { formatDuration, VIDEO_TOPICS } from "@/lib/shared/youtube";
 import { artistsIn, durationSeconds, isAudioOnly, MUSIC_GENRES, NOT_A_SONG, parseArtTrack, parseSongTitle, type Song } from "@/lib/shared/music";
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sharedGet, sharedPut } from "./sharedCache";
 
 export const youtubeKey = () => process.env.YOUTUBE_API_KEY?.trim() ?? "";
@@ -105,7 +106,38 @@ async function videosById(ids: string[]): Promise<RawVideo[]> {
   });
 }
 
+// ---------------------------------------------------------------- Daily search budget
+// A search costs 100 of the 10,000 daily units, and every new search text
+// misses the cache. So one person with a script could use up the whole day's
+// quota for everyone. Searches that really reach YouTube are counted per day
+// (Pacific time, when YouTube resets the quota), for the whole site and per
+// visitor, in KV so every copy of the Worker sees the same numbers.
+const SITE_SEARCHES_PER_DAY = 85; // leaves ~1,500 units for videos, comments, channels
+const VISITOR_SEARCHES_PER_DAY = 30;
+/** The visitor (IP) behind the current request; set by the API route. */
+export const ytVisitor = new AsyncLocalStorage<string>();
+const spent = new Map<string, number>();
+
+async function count(key: string): Promise<number> {
+  const kv = (await sharedGet<number>(key)) ?? 0;
+  return Math.max(kv, spent.get(key) ?? 0);
+}
+
+async function spendSearch(): Promise<void> {
+  const day = new Date(Date.now() - 8 * 3600_000).toISOString().slice(0, 10);
+  const site = `budget:${day}`;
+  const mine = `budget:${day}:${ytVisitor.getStore() ?? "server"}`;
+  const [a, b] = await Promise.all([count(site), count(mine)]);
+  if (a >= SITE_SEARCHES_PER_DAY) throw new YouTubeError("Searching is resting until tomorrow (daily limit). Saved songs and videos still play.", "quota");
+  if (b >= VISITOR_SEARCHES_PER_DAY) throw new YouTubeError("You've done a lot of searching today. Try again tomorrow.", "quota");
+  if (spent.size > 2000) spent.clear();
+  spent.set(site, a + 1);
+  spent.set(mine, b + 1);
+  await Promise.all([sharedPut(site, a + 1, 2 * 86400), sharedPut(mine, b + 1, 2 * 86400)]);
+}
+
 async function searchIds(params: Record<string, string | undefined>): Promise<{ ids: string[]; next?: string }> {
+  await spendSearch();
   const data = await api<{ items?: Array<{ id?: { videoId?: string } }>; nextPageToken?: string }>("search", {
     part: "snippet",
     type: "video",
